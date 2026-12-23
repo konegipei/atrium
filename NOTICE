@@ -1,0 +1,21 @@
+Atrium
+Copyright 2026 The Atrium Authors
+
+This product includes software and protocol specifications developed by
+The Atrium Authors and licensed under the Apache License, Version 2.0.
+See the LICENSE file in the repository root for the full license text.
+
+Trademarks and Official Compatibility Claims:
+Consistent with Section 6 of the Apache License, Version 2.0, this license
+does not grant permission to use the trade names, trademarks, service marks,
+or product names of the project (including "Atrium"). Third-party forks,
+products, or implementations may describe their origin and compatibility
+with the specification, but must not claim "Atrium Compatible",
+"Atrium Certified", or official endorsement without passing an official
+conformance test suite and obtaining written permission from the maintainers.
+
+Visual Assets:
+All visual assets in the Atrium Living Studio simulator (2.5D isometric
+floorplan, appliance sprites, robot silhouettes, power-flow diagrams, and
+topology view) are procedural SVG/vector components authored directly in
+source code under the Apache License, Version 2.0.

@@ -1,0 +1,134 @@
+/* Atrium Living Studio — Centralized Japandi Design Tokens */
+:root {
+  /* Surfaces */
+  --bg-canvas: #efece4;
+  --bg-surface: #faf8f3;
+  --bg-surface-alt: #f2eee5;
+  --bg-stage: #e8e3d7;
+  --bg-ink-panel: #1b1e1c;
+
+  /* Borders */
+  --border-subtle: #dbd4c4;
+  --border-strong: #bfb5a0;
+
+  /* Ink */
+  --ink-primary: #1f1d1a;
+  --ink-secondary: #524d45;
+  --ink-muted: #736c62;
+  --ink-on-dark: #f5f2ea;
+  --ink-code: #cde5dc;
+
+  /* Accents & Semantics */
+  --accent-teal: #1d6b62;
+  --accent-teal-hover: #16554e;
+  --accent-teal-soft: #e2f0ed;
+  --accent-teal-border: #9bc4bd;
+
+  --status-amber: #b45309;
+  --status-amber-soft: #fdf1d6;
+  --status-amber-stroke: #d97706;
+
+  --status-vermilion: #b91c1c;
+  --status-vermilion-soft: #fde4e4;
+  --status-vermilion-stroke: #dc2626;
+
+  --status-indigo: #3c508a;
+  --status-indigo-soft: #e7ecf7;
+  --status-indigo-border: #b3c0e0;
+
+  /* Typography */
+  --font-sans: "Noto Sans JP", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* 2.5D Isometric SVG Floor & Architecture Tokens */
+  --iso-floor-living: #e5dec9;
+  --iso-floor-kitchen: #ddd6c5;
+  --iso-floor-laundry: #d4dbe0;
+  --iso-floor-hallway: #dfd8c7;
+  --iso-wall-top: #f7f4ec;
+  --iso-wall-left: #d5cdbe;
+  --iso-wall-right: #c1b7a6;
+  --iso-wall-stroke: #8a8172;
+  --iso-door-fill: #c9c0ae;
+  --iso-grid-line: #cfc7b5;
+
+  /* 2.5D Appliance & Reserved Slot Tokens */
+  --iso-appliance-top: #faf8f2;
+  --iso-appliance-left: #e4ddd0;
+  --iso-appliance-right: #cfc7b7;
+  --iso-appliance-stroke: #6e675c;
+  --iso-appliance-active-top: #edf5f3;
+  --iso-appliance-lock-top: #fdecec;
+  --iso-appliance-hold-top: #fef4de;
+  --iso-slot-fill: #eae4d7;
+  --iso-slot-stroke: #b5ac9b;
+  --iso-pill-bg: #faf8f3;
+  --iso-pill-stroke: #bfb5a0;
+  --iso-badge-text: #ffffff;
+
+  /* 2.5D Power Bus & M2M Packet Tokens */
+  --iso-power-idle: #b7afa0;
+  --iso-power-active: #1d6b62;
+  --iso-power-high: #d97706;
+  --iso-power-alert: #b91c1c;
+  --iso-packet-s1: #d97706;
+  --iso-packet-s2: #3c508a;
+  --iso-packet-ack: #1d6b62;
+  --iso-packet-nack: #b91c1c;
+
+  /* 2.5D Robot & Environmental Effect Tokens */
+  --iso-robot-body: #faf8f3;
+  --iso-robot-trim: #3c508a;
+  --iso-robot-shadow: rgba(31, 29, 26, 0.18);
+  --iso-obstacle: #b45309;
+  --iso-obstacle-soft: #fdf1d6;
+  --iso-steam: #9e978b;
+  --iso-cool-air: #2a7f8a;
+  --iso-screen-dark: #25292c;
+  --iso-screen-glint: #4b545a;
+  --iso-glass-fill: #dce6ea;
+  --iso-glass-highlight: #faf8f3;
+  --iso-metal-dark: #4f4a42;
+  --iso-detail-stroke: #8c8477;
+  --iso-light-glow: #f7df9c;
+  --iso-breaker-panel: #f4f1e8;
+  --iso-breaker-slot: #3b3833;
+  --iso-focus-ring: #1d6b62;
+  --iso-oak-top: #e2d6bf;
+  --iso-oak-left: #ccbca0;
+  --iso-oak-right: #b8a688;
+  --iso-oak-stroke: #86775f;
+
+  /* Timeline & Gantt Series Tokens (11 built-ins + custom plugins) */
+  --chart-dock: #3c508a;
+  --chart-ac: #2a7f8a;
+  --chart-oven: #d97706;
+  --chart-rice: #1d6b62;
+  --chart-washer: #6b5b95;
+  --chart-fridge: #4f7cac;
+  --chart-vac: #8c6d46;
+  --chart-kettle: #c05621;
+  --chart-heater: #a05268;
+  --chart-tv: #5c636a;
+  --chart-light: #b58d3d;
+  --chart-custom: #4a7c59;
+  --chart-grid: #ddd6c7;
+  --chart-limit: #b91c1c;
+  --gantt-bg: #ece7dc;
+  --gantt-track-idle: #eae5d9;
+  --gantt-baseline: #c2bab0;
+  --gantt-move: #5a6fa6;
+  --gantt-work: #3c508a;
+  --gantt-charge: #1d6b62;
+
+  /* Topology View (@xyflow/react) Japandi Tokens */
+  --flow-bg: #ebe6da;
+  --flow-grid: #d2cab7;
+  --flow-node-bg: #faf8f3;
+  --flow-node-border: #bfb5a0;
+  --flow-node-header: #f2eee5;
+  --flow-edge-idle: #b7afa0;
+  --flow-edge-active: #1d6b62;
+  --flow-edge-alert: #d97706;
+  --flow-edge-lock: #b91c1c;
+}

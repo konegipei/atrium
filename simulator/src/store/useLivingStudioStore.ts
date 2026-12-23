@@ -1,0 +1,401 @@
+import { create } from 'zustand';
+import {
+  ApplianceId,
+  ApplianceManifest,
+  DEFAULT_GEMINI_MODEL,
+  EngineSnapshot,
+  GeminiToolAgent,
+  HouseholdMcpState,
+  InventoryItem,
+  LocalConstraintPlanner,
+  Point2D,
+  PowerBudgetSource,
+  SimSpeedMultiplier,
+  SimulationEngine,
+  ThinkingLevel,
+  createHybridOrchestrator,
+} from '../core';
+import { Locale } from '../i18n/dict';
+import { detectInitialLocale } from '../i18n/useLocale';
+
+export type ChaosActionKind =
+  | 'budget_drop_1800'
+  | 'rice_boiling_lock'
+  | 'robot_low_battery'
+  | 'heatwave_38c'
+  | 'drop_cable_living'
+  | 'vac_stigmergy_demo'
+  | 'heavy_dirt_wash';
+
+export type StageViewMode = 'spatial' | 'topology';
+export type RightInspectorTab = 'system2' | 'bus' | 'mcp';
+
+export interface StudioChatEntry {
+  id: string;
+  sender: 'owner' | 'butler';
+  text: string;
+  simTime: string;
+}
+
+export interface FallbackNotice {
+  code: string;
+  message: string;
+  simTime: string;
+}
+
+export interface ApplianceInspectorMeta {
+  manifest: ApplianceManifest;
+  manifestJson: Record<string, unknown>;
+}
+
+interface LivingStudioStore {
+  snapshot: EngineSnapshot;
+  locale: Locale;
+  activeStageView: StageViewMode;
+  isPlaying: boolean;
+  leftPaneOpen: boolean;
+  rightPaneOpen: boolean;
+  rightInspectorTab: RightInspectorTab;
+  inventoryFocusNonce: number;
+  timelineOpen: boolean;
+  selectedApplianceId: ApplianceId | null;
+  selectedPacketId: string | null;
+  obstacleDropMode: boolean;
+  chatLog: StudioChatEntry[];
+
+  // BYOK memory-only LLM configuration (never persisted to localStorage)
+  llmMode: 'local' | 'live';
+  apiKeyMemory: string;
+  geminiModel: string;
+  thinkingLevel: ThinkingLevel;
+  byokModalOpen: boolean;
+  fallbackNotice: FallbackNotice | null;
+
+  // Read-only manifest accessor for UI inspector
+  getApplianceInspectorMeta: (id: ApplianceId) => ApplianceInspectorMeta | null;
+
+  // UI & layout actions
+  toggleLocale: () => void;
+  setLocale: (locale: Locale) => void;
+  setStageView: (view: StageViewMode) => void;
+  togglePlay: () => void;
+  setSpeed: (speed: SimSpeedMultiplier) => void;
+  toggleLeftPane: () => void;
+  toggleRightPane: () => void;
+  setRightInspectorTab: (tab: RightInspectorTab) => void;
+  openInventoryEditor: () => void;
+  toggleTimeline: () => void;
+  selectAppliance: (id: ApplianceId | null) => void;
+  selectPacket: (id: string | null) => void;
+  toggleObstacleDropMode: () => void;
+
+  // Simulation public API wrappers (unidirectional flow)
+  tickRealtime: (realDeltaMs: number) => void;
+  setPowerBudget: (watts: number, source?: PowerBudgetSource) => void;
+  dispatchManualMode: (id: ApplianceId, modeId: string) => void;
+  sendOwnerMessage: (text: string) => Promise<void>;
+  triggerChaos: (kind: ChaosActionKind) => void;
+  dropObstacleAt: (pos: Point2D) => void;
+  addInventoryItem: (item: Omit<InventoryItem, 'item_id'>) => void;
+  updateInventoryItem: (itemId: string, patch: Partial<Omit<InventoryItem, 'item_id'>>) => void;
+  removeInventoryItem: (itemId: string) => void;
+  advanceInventoryExpiry: (days?: number) => void;
+  updateBudget: (patch: Partial<HouseholdMcpState['budget']>) => void;
+  updateSchedule: (patch: Partial<HouseholdMcpState['schedule']>) => void;
+  registerCustomApplianceJson: (rawJson: string) => { ok: true; applianceId: string } | { ok: false; errors: string[] };
+  resetSimulation: () => void;
+
+  // BYOK actions
+  requestLlmMode: (mode: 'local' | 'live') => void;
+  saveByokConfig: (cfg: {
+    apiKey: string;
+    model: string;
+    thinkingLevel: ThinkingLevel;
+    enableLive: boolean;
+  }) => void;
+  clearByokKey: () => void;
+  setByokModalOpen: (open: boolean) => void;
+  dismissFallbackNotice: () => void;
+}
+
+const localPlanner = new LocalConstraintPlanner();
+
+let storeGetter: (() => LivingStudioStore) | null = null;
+let storeSetter: ((partial: Partial<LivingStudioStore>) => void) | null = null;
+
+const geminiAgent = new GeminiToolAgent(() => {
+  const s = storeGetter?.();
+  return {
+    apiKey: s?.apiKeyMemory ?? '',
+    model: s?.geminiModel ?? DEFAULT_GEMINI_MODEL,
+    thinkingLevel: s?.thinkingLevel ?? 'low',
+    maxSteps: 6,
+  };
+});
+
+const hybridOrchestrator = createHybridOrchestrator({
+  localPlanner,
+  geminiAgent,
+  isLiveEnabled: () => {
+    const s = storeGetter?.();
+    return Boolean(s && s.llmMode === 'live' && s.apiKeyMemory.trim().length > 0);
+  },
+  onFallback: (err) => {
+    const s = storeGetter?.();
+    storeSetter?.({
+      llmMode: 'local',
+      fallbackNotice: {
+        code: err.code,
+        message: err.message,
+        simTime: s?.snapshot.simTime ?? '00:00',
+      },
+    });
+  },
+});
+
+const initialLocale = detectInitialLocale();
+const engine = new SimulationEngine({ orchestrator: hybridOrchestrator, locale: initialLocale });
+
+let chatSeq = 0;
+function nextChatId(): string {
+  chatSeq += 1;
+  return `chat-${chatSeq}`;
+}
+
+export const useLivingStudioStore = create<LivingStudioStore>((set, get) => {
+  storeGetter = get;
+  storeSetter = set;
+
+  // Subscribe UI store to pure SimulationEngine snapshot updates
+  engine.subscribe((snapshot) => {
+    set({ snapshot });
+  });
+
+  return {
+    snapshot: engine.getSnapshot(),
+    locale: initialLocale,
+    activeStageView: 'spatial',
+    isPlaying: true,
+    leftPaneOpen: true,
+    rightPaneOpen: true,
+    rightInspectorTab: 'system2',
+    inventoryFocusNonce: 0,
+    timelineOpen: true,
+    selectedApplianceId: null,
+    selectedPacketId: null,
+    obstacleDropMode: false,
+    chatLog: [],
+
+    llmMode: 'local',
+    apiKeyMemory: '',
+    geminiModel: DEFAULT_GEMINI_MODEL,
+    thinkingLevel: 'low',
+    byokModalOpen: false,
+    fallbackNotice: null,
+
+    getApplianceInspectorMeta: (id) => {
+      const node = engine.bus.getNode(id);
+      if (!node) return null;
+      return {
+        manifest: node.manifest,
+        manifestJson: node.buildManifestJson(),
+      };
+    },
+
+    toggleLocale: () =>
+      set((s) => {
+        const nextLocale: Locale = s.locale === 'ja' ? 'en' : 'ja';
+        engine.setLocale(nextLocale);
+        return { locale: nextLocale };
+      }),
+    setLocale: (locale) => {
+      engine.setLocale(locale);
+      set({ locale });
+    },
+    setStageView: (activeStageView) => set({ activeStageView }),
+    togglePlay: () => set((s) => ({ isPlaying: !s.isPlaying })),
+    setSpeed: (speed) => engine.setSpeedMultiplier(speed),
+    toggleLeftPane: () => set((s) => ({ leftPaneOpen: !s.leftPaneOpen })),
+    toggleRightPane: () => set((s) => ({ rightPaneOpen: !s.rightPaneOpen })),
+    setRightInspectorTab: (rightInspectorTab) => set({ rightInspectorTab }),
+    openInventoryEditor: () =>
+      set((s) => ({
+        rightPaneOpen: true,
+        rightInspectorTab: 'mcp',
+        inventoryFocusNonce: s.inventoryFocusNonce + 1,
+      })),
+    toggleTimeline: () => set((s) => ({ timelineOpen: !s.timelineOpen })),
+    selectAppliance: (id) => set({ selectedApplianceId: id }),
+    selectPacket: (id) => set((s) => ({ selectedPacketId: s.selectedPacketId === id ? null : id })),
+    toggleObstacleDropMode: () => set((s) => ({ obstacleDropMode: !s.obstacleDropMode })),
+
+    tickRealtime: (realDeltaMs) => {
+      const snap = get().snapshot;
+      if (!get().isPlaying) return;
+      const effectiveSpeed =
+        snap.reflexSlowMoActive || snap.isThinking
+          ? Math.min(snap.speedMultiplier, 0.25)
+          : snap.speedMultiplier;
+      const simDeltaSec = (realDeltaMs / 1000) * 10 * effectiveSpeed;
+      engine.step(simDeltaSec);
+    },
+
+    setPowerBudget: (watts, source = 'demand_response') => {
+      engine.setAvailablePowerBudget(watts, source);
+    },
+
+    dispatchManualMode: (id, modeId) => {
+      engine.dispatchManualCommand(id, modeId);
+    },
+
+    sendOwnerMessage: async (rawText) => {
+      const text = rawText.trim();
+      if (!text) return;
+      const simTime = get().snapshot.simTime;
+      set((s) => ({
+        chatLog: [...s.chatLog, { id: nextChatId(), sender: 'owner', text, simTime }],
+      }));
+      const trace = await engine.sendOwnerUtterance(text);
+      if (trace.ownerReply) {
+        set((s) => ({
+          chatLog: [
+            ...s.chatLog,
+            { id: nextChatId(), sender: 'butler', text: trace.ownerReply!, simTime: trace.simTime },
+          ],
+        }));
+      }
+      if (trace.fallbackFromGemini && trace.errorCode) {
+        set({
+          llmMode: 'local',
+          fallbackNotice: {
+            code: trace.errorCode,
+            message: trace.errorMessage ?? 'Gemini API fallback triggered',
+            simTime: trace.simTime,
+          },
+        });
+      }
+    },
+
+    triggerChaos: (kind) => {
+      switch (kind) {
+        case 'budget_drop_1800':
+          engine.setAvailablePowerBudget(1800, 'demand_response');
+          break;
+        case 'rice_boiling_lock':
+          engine.forceApplianceState('rice-cooker-01', {
+            modeId: 'normal',
+            phase: 'boiling',
+            remainingSec: 15 * 60,
+            prepReady: true,
+          });
+          break;
+        case 'robot_low_battery':
+          void engine.setRobotBattery(18);
+          break;
+        case 'heatwave_38c':
+          engine.setOutdoorTemperature(38.0, 29.2);
+          break;
+        case 'drop_cable_living':
+          engine.dropObstacle({ x: 30, y: 28 }, 'charging_cable');
+          break;
+        case 'vac_stigmergy_demo':
+          engine.dropObstacle({ x: 31, y: 24 }, 'charging_cable');
+          engine.dispatchManualCommand('robo-vac-01', 'vacuum_quiet');
+          break;
+        case 'heavy_dirt_wash':
+          engine.forceApplianceState('washer-01', { modeId: 'idle', prepReady: true });
+          void get().sendOwnerMessage(
+            get().locale === 'ja' ? '泥汚れの洗濯をお願い' : 'Muddy laundry heavy dirt wash'
+          );
+          break;
+      }
+    },
+
+    dropObstacleAt: (pos) => {
+      engine.dropObstacle(pos, 'charging_cable');
+      set({ obstacleDropMode: false });
+    },
+
+    addInventoryItem: (item) => {
+      engine.addInventoryItem(item);
+    },
+
+    updateInventoryItem: (itemId, patch) => {
+      engine.updateInventoryItem(itemId, patch);
+    },
+
+    removeInventoryItem: (itemId) => {
+      engine.removeInventoryItem(itemId);
+    },
+
+    advanceInventoryExpiry: (days = 1) => {
+      engine.advanceInventoryExpiry(days);
+    },
+
+    updateBudget: (patch) => {
+      engine.updateBudget(patch);
+    },
+
+    updateSchedule: (patch) => {
+      engine.updateSchedule(patch);
+    },
+
+    registerCustomApplianceJson: (rawJson) => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawJson);
+      } catch (err) {
+        return { ok: false, errors: [err instanceof Error ? err.message : 'Invalid JSON'] };
+      }
+      const res = engine.registerCustomAppliance(parsed);
+      if (!res.ok) return res;
+      return { ok: true, applianceId: res.applianceId };
+    },
+
+    resetSimulation: () => {
+      engine.reset();
+      set({
+        chatLog: [],
+        selectedApplianceId: null,
+        selectedPacketId: null,
+        obstacleDropMode: false,
+        fallbackNotice: null,
+      });
+    },
+
+    requestLlmMode: (mode) => {
+      if (mode === 'local') {
+        set({ llmMode: 'local' });
+        return;
+      }
+      if (!get().apiKeyMemory.trim()) {
+        set({ byokModalOpen: true });
+        return;
+      }
+      set({ llmMode: 'live', fallbackNotice: null });
+    },
+
+    saveByokConfig: (cfg) => {
+      const trimmedKey = cfg.apiKey.trim();
+      set({
+        apiKeyMemory: trimmedKey,
+        geminiModel: cfg.model.trim() || DEFAULT_GEMINI_MODEL,
+        thinkingLevel: cfg.thinkingLevel,
+        llmMode: cfg.enableLive && trimmedKey ? 'live' : 'local',
+        byokModalOpen: false,
+        fallbackNotice: null,
+      });
+    },
+
+    clearByokKey: () => {
+      set({
+        apiKeyMemory: '',
+        llmMode: 'local',
+        fallbackNotice: null,
+      });
+    },
+
+    setByokModalOpen: (open) => set({ byokModalOpen: open }),
+    dismissFallbackNotice: () => set({ fallbackNotice: null }),
+  };
+});

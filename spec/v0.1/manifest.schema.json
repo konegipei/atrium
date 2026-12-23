@@ -1,0 +1,280 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atrium.org/spec/v0.1/manifest.schema.json",
+  "title": "Atrium SDK Manifest",
+  "description": "JSON Schema (Draft 2020-12) for System 1 SDK_MANIFEST self-declaration payloads in Atrium v0.1.",
+  "type": "object",
+  "required": [
+    "protocol",
+    "packet_type",
+    "sdk_version",
+    "device_uri",
+    "identity",
+    "physical_io_requirements",
+    "operating_modes",
+    "deterministic_guards",
+    "telemetry_schema"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "protocol": {
+      "type": "string",
+      "const": "atrium/v0.1"
+    },
+    "packet_type": {
+      "type": "string",
+      "const": "SDK_MANIFEST"
+    },
+    "sdk_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "device_uri": {
+      "type": "string",
+      "pattern": "^sdk://appliance/[a-z0-9-]+$"
+    },
+    "implementation_mode": {
+      "type": "string",
+      "enum": ["native_sdk", "matter_proxy"],
+      "description": "Distinguishes on-device Native Atrium SDK nodes from transitional Matter Compatibility Proxy wrappers."
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "category",
+        "reference_class",
+        "tier",
+        "location",
+        "rated_voltage_v",
+        "rated_frequency_hz",
+        "max_rated_power_w",
+        "standby_power_w",
+        "edge_reflex_latency_ms"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "heat_pump_drum_washer_dryer",
+            "pressure_ih_rice_cooker",
+            "steam_convection_microwave_oven",
+            "inverter_room_air_conditioner",
+            "smart_inventory_refrigerator",
+            "rfid_smart_refrigerator",
+            "autonomous_slam_robot_vacuum",
+            "precision_electric_kettle",
+            "hybrid_bath_water_heater",
+            "smart_oled_tv",
+            "multi_room_led_lighting",
+            "robot_charging_dock"
+          ]
+        },
+        "reference_class": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reference_model": {
+          "type": "string",
+          "description": "Generic appliance class descriptor (avoid vendor trademark names)."
+        },
+        "tier": {
+          "type": "integer",
+          "enum": [1, 2]
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rated_voltage_v": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "rated_frequency_hz": {
+          "type": "string",
+          "minLength": 1
+        },
+        "max_rated_power_w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "standby_power_w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "edge_reflex_latency_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "inventory_sensing_modality": {
+          "type": "string",
+          "enum": ["vision_camera", "weight_sensor", "rfid", "purchase_history", "multimodal"],
+          "description": "Optional sensing modality hint for smart_inventory_refrigerator nodes."
+        },
+        "charging_type": {
+          "type": "string",
+          "enum": ["conductive_dock", "wireless_inductive_mat", "manual_plug"],
+          "description": "Optional charging mechanism hint for robot_charging_dock nodes."
+        }
+      }
+    },
+    "physical_io_requirements": {
+      "type": "object",
+      "required": ["requires_human_or_robot_prep", "notes"],
+      "additionalProperties": true,
+      "properties": {
+        "requires_human_or_robot_prep": {
+          "type": "boolean"
+        },
+        "prep_actions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "post_completion_actions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "operating_modes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["mode_id", "label", "total_duration_min", "peak_power_w"],
+        "additionalProperties": true,
+        "properties": {
+          "mode_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "total_duration_min": {
+            "type": "number",
+            "minimum": 0
+          },
+          "peak_power_w": {
+            "type": "number",
+            "minimum": 0
+          },
+          "avg_power_w": {
+            "type": "number",
+            "minimum": 0
+          },
+          "estimated_energy_wh": {
+            "type": "number",
+            "minimum": 0
+          },
+          "estimated_cost": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Currency-agnostic estimated cost computed under the active Reference Profile."
+          },
+          "estimated_cost_yen": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Legacy JP profile field retained for v0.1 simulator compatibility."
+          },
+          "acoustic_db": {
+            "type": "number",
+            "minimum": 0
+          },
+          "post_transition_mode": {
+            "type": "string"
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["phase", "duration_min", "power_w", "modifiable", "cancellable"],
+              "additionalProperties": true,
+              "properties": {
+                "phase": { "type": "string", "minLength": 1 },
+                "duration_min": { "type": "number", "minimum": 0 },
+                "power_w": { "type": "number", "minimum": 0 },
+                "modifiable": { "type": "boolean" },
+                "cancellable": { "type": "boolean" },
+                "lock_code": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "deterministic_guards": {
+      "type": "object",
+      "required": ["fast_gate_enabled", "physical_locks"],
+      "additionalProperties": true,
+      "anyOf": [
+        { "required": ["breaker_hard_limit_w"] },
+        { "required": ["main_breaker_limit_w"] }
+      ],
+      "properties": {
+        "fast_gate_enabled": {
+          "type": "boolean"
+        },
+        "breaker_hard_limit_w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "main_breaker_limit_w": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Compatibility alias for breaker_hard_limit_w in v0.1 simulator manifests."
+        },
+        "curtailment_priority": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Deterministic curtailment ordering during BUDGET_DROP_CURTAILMENT. Lower values are curtailed first (e.g. 10 = robot charging dock, 20 = thermal-buffered HVAC, 30 = insulated fridge, 40-50 = interruptible non-locked loads, 90 = critical loads). Nodes in PHYSICAL_LOCK (modifiable: false) are never curtailed."
+        },
+        "curtailment_fallback_mode": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Safe low-power mode_id to transition into when curtailed by BUDGET_DROP_CURTAILMENT (e.g. trickle_charge, fan_only, compressor_idle, idle)."
+        },
+        "physical_locks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["reject_commands", "response_status", "error_code", "reason"],
+            "additionalProperties": true,
+            "properties": {
+              "when_phase_in": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "when_mode_is": {
+                "type": "string"
+              },
+              "reject_commands": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "response_status": {
+                "type": "string",
+                "const": "NACK"
+              },
+              "error_code": {
+                "type": "string",
+                "const": "PHYSICAL_LOCK"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "telemetry_schema": {
+      "type": "object"
+    }
+  }
+}

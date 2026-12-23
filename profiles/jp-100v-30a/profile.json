@@ -1,0 +1,23 @@
+{
+  "schema_version": "0.1",
+  "profile_id": "jp-100v-30a",
+  "name": "Japan Residential 100V / 30A Stress Testbed",
+  "description": "High-density, low-breaker residential testbed (100V / 30A = 3,000W) designed to rigorously exercise pre-emptive power budgeting and millisecond Fast Gate reflex braking.",
+  "region": "JP",
+  "locale": "ja-JP",
+  "grid": {
+    "nominal_voltage_v": 100,
+    "frequency_hz": "50/60",
+    "main_breaker_amperes": 30
+  },
+  "power_budget": {
+    "breaker_hard_limit_w": 3000,
+    "available_power_budget_w": 3000,
+    "caution_threshold_ratio": 0.8667,
+    "source": "static_contract"
+  },
+  "billing": {
+    "currency": "JPY",
+    "default_tariff_per_kwh": 31.0
+  }
+}
