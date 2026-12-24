@@ -2,7 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, it } from 'vitest';
-import { SimulationEngine } from '../index';
+import {
+  DEFAULT_GEMINI_MODEL,
+  GeminiToolAgent,
+  GenAiClientLike,
+  LocalConstraintPlanner,
+  SimulationEngine,
+  createHybridOrchestrator,
+} from '../index';
 
 describe('Modality-agnostic inventory CRUD, MCP updates, and custom manifest plugin API', () => {
   it('supports CRUD with sensing_source normalization, partial_freeze shelf-life extension, and INVENTORY_CHANGED wake', async () => {
@@ -109,5 +116,180 @@ describe('Modality-agnostic inventory CRUD, MCP updates, and custom manifest plu
     const prepDeny = engine.dispatchManualCommand('dishwasher-01', 'eco_wash');
     expect(prepDeny.status).toBe('NACK');
     expect(prepDeny.rejectionCode).toBe('PREP_REQUIRED');
+  });
+
+  it('ships 34 generic default items across all 4 zones and 5 sensing sources with 3-day meal plan', () => {
+    const engineEn = new SimulationEngine({ locale: 'en' });
+    const { inventory, mealPlan } = engineEn.getSnapshot().mcp;
+
+    expect(inventory).toHaveLength(34);
+    expect(mealPlan).toHaveLength(3);
+
+    const zones = new Set(inventory.map((i) => i.zone));
+    expect(zones).toEqual(new Set(['switch_room', 'veg_room', 'main_room', 'freezer']));
+
+    const sources = new Set(inventory.map((i) => i.sensing_source));
+    expect(sources).toEqual(
+      new Set(['vision_camera', 'weight_sensor', 'rfid', 'purchase_history', 'multimodal'])
+    );
+
+    const vendorTerms = /\b(panasonic|hitachi|toshiba|sharp|daikin|mitsubishi|sony|samsung|lg|dyson|roborock|roomba|bistro|zoujirushi|zojirushi|tiger|ajinomoto|kikkoman|mizkan|meiji|morinaga|snow brand)\b/i;
+    for (const item of inventory) {
+      expect(item.name).not.toMatch(vendorTerms);
+    }
+  });
+
+  it('localizes untouched default inventory & meal plan on locale switch while preserving custom items', () => {
+    const engine = new SimulationEngine({ locale: 'en' });
+    expect(engine.getSnapshot().mcp.inventory.find((i) => i.item_id === 'inv-001')?.name).toBe(
+      'Chicken Thigh'
+    );
+
+    const custom = engine.addInventoryItem({
+      name: 'Homemade Pickles',
+      amount: '1 jar',
+      expiry_days: 10,
+      zone: 'main_room',
+      sensing_source: 'vision_camera',
+    });
+
+    engine.updateInventoryItem('inv-002', { name: 'Wild Salmon Special' });
+
+    engine.setLocale('ja');
+    const jaMcp = engine.getSnapshot().mcp;
+    expect(jaMcp.inventory.find((i) => i.item_id === 'inv-001')?.name).toBe('鶏もも肉');
+    expect(jaMcp.inventory.find((i) => i.item_id === 'inv-002')?.name).toBe('Wild Salmon Special');
+    expect(jaMcp.inventory.find((i) => i.item_id === custom.item_id)?.name).toBe('Homemade Pickles');
+    expect(jaMcp.mealPlan[0].day).toBe('今日（夕食）');
+
+    engine.setLocale('en');
+    const enMcp = engine.getSnapshot().mcp;
+    expect(enMcp.inventory.find((i) => i.item_id === 'inv-001')?.name).toBe('Chicken Thigh');
+    expect(enMcp.mealPlan[0].day).toBe('Today (Dinner)');
+  });
+
+  it('rebuilds balanced 3-day meal plan from owner utterances in JA and EN without breaking Silent Butler', async () => {
+    const engineJa = new SimulationEngine({ locale: 'ja' });
+    const traceJa = await engineJa.sendOwnerUtterance('冷蔵庫の在庫で献立を作って');
+    expect(traceJa.ownerReply).toBeNull();
+    expect(engineJa.getSnapshot().mcp.mealPlan).toHaveLength(3);
+    expect(engineJa.getSnapshot().mcp.mealPlan[0].status).toBe('modified');
+    expect(engineJa.getSnapshot().mcp.mealPlan[0].menu).toContain('鶏もも肉');
+    expect(engineJa.getSnapshot().mcp.mealPlan[0].menu).toContain('もやし');
+
+    const engineEn = new SimulationEngine({ locale: 'en' });
+    const traceEn = await engineEn.sendOwnerUtterance('Create a meal plan from the fridge');
+    expect(traceEn.ownerReply).toBeNull();
+    expect(engineEn.getSnapshot().mcp.mealPlan).toHaveLength(3);
+    expect(engineEn.getSnapshot().mcp.mealPlan[0].status).toBe('modified');
+    expect(engineEn.getSnapshot().mcp.mealPlan[0].menu).toContain('Chicken Thigh');
+    expect(engineEn.getSnapshot().mcp.mealPlan[0].menu).toContain('Bean Sprouts');
+  });
+
+  it('routes INVENTORY_CHANGED to local planner in LIVE mode while using Gemini for explicit MEAL_PLAN_REQUESTED in active locale', async () => {
+    let geminiCallCount = 0;
+    let capturedSystem = '';
+    let capturedUserPayload = '';
+
+    const mockClient: GenAiClientLike = {
+      models: {
+        generateContent: async ({ contents, config }) => {
+          geminiCallCount += 1;
+          capturedSystem = config?.systemInstruction ?? '';
+          const firstUser = contents.find((c) => c.role === 'user');
+          if (!capturedUserPayload) {
+            capturedUserPayload = firstUser?.parts?.[0]?.text ?? '';
+          }
+
+          if (geminiCallCount === 1) {
+            return {
+              candidates: [
+                {
+                  content: {
+                    role: 'model',
+                    parts: [
+                      {
+                        functionCall: {
+                          name: 'update_household_context',
+                          args: {
+                            meal_plan: [
+                              {
+                                day: '今日（夕食）',
+                                menu: '鶏もも肉ともやしの照り焼き',
+                                ingredients: ['鶏もも肉 350g', 'もやし 1袋'],
+                                status: 'modified',
+                              },
+                              {
+                                day: '明日（夕食）',
+                                menu: '生鮭とほうれん草のクリーム煮',
+                                ingredients: ['生鮭切り身 2切れ', 'ほうれん草 1束'],
+                                status: 'modified',
+                              },
+                              {
+                                day: '明後日（夕食）',
+                                menu: '豚こまとキャベツの回鍋肉風',
+                                ingredients: ['豚こま切れ肉 300g', 'キャベツ 1/2玉'],
+                                status: 'modified',
+                              },
+                            ],
+                          },
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            };
+          }
+
+          return {
+            candidates: [
+              {
+                content: {
+                  role: 'model',
+                  parts: [{ text: '日本語で3日分の献立を再編成しました。' }],
+                },
+              },
+            ],
+          };
+        },
+      },
+    };
+
+    const geminiAgent = new GeminiToolAgent(
+      () => ({
+        apiKey: 'mock-memory-key',
+        model: DEFAULT_GEMINI_MODEL,
+        thinkingLevel: 'low',
+      }),
+      () => mockClient
+    );
+
+    const hybrid = createHybridOrchestrator({
+      localPlanner: new LocalConstraintPlanner(),
+      geminiAgent,
+      isLiveEnabled: () => true,
+    });
+
+    const engine = new SimulationEngine({ orchestrator: hybrid, locale: 'ja' });
+
+    // Rapid inventory mutations must NOT trigger Gemini API calls
+    engine.removeInventoryItem('inv-034');
+    await engine.waitForIdle();
+    engine.advanceInventoryExpiry(1);
+    await engine.waitForIdle();
+    expect(geminiCallCount).toBe(0);
+    expect(engine.getSnapshot().traces[0].engine).toBe('local');
+
+    // Explicit Replan action MUST trigger Gemini API with JA locale rule
+    await engine.requestMealPlanUpdate();
+    expect(geminiCallCount).toBeGreaterThanOrEqual(1);
+    expect(capturedSystem).toContain('Japanese');
+    expect(capturedSystem).toContain('meal_plan');
+    expect(JSON.parse(capturedUserPayload).ui_locale).toBe('ja');
+
+    const latest = engine.getSnapshot().traces[0];
+    expect(latest.engine).toBe('gemini');
+    expect(engine.getSnapshot().mcp.mealPlan[0].menu).toBe('鶏もも肉ともやしの照り焼き');
   });
 });

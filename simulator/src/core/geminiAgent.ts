@@ -333,8 +333,8 @@ export const SYSTEM2_TOOL_DECLARATIONS: FunctionDeclaration[] = [
 function buildSystemPrompt(locale: OutputLocale): string {
   const languageDirective =
     locale === 'ja'
-      ? 'Output Language Rule: Write ALL internal thinking/thoughts, reasoning traces, and final summary strictly in natural, concise Japanese. Keep protocol tokens (FAST_GATE_REFLEX, HOLD_FOR_BUDGET, BUDGET_DROP_CURTAILMENT, NACK: PHYSICAL_LOCK, NACK: PREP_REQUIRED, OBSTACLE_FOUND, OBSTACLE_CLEARED, SDK_MANIFEST, JSON keys, appliance IDs, mode_ids) in English.'
-      : 'Output Language Rule: Write ALL internal thinking/thoughts, reasoning traces, and final summary strictly in concise English.';
+      ? 'Output Language Rule: Write ALL internal thinking/thoughts, reasoning traces, final summary, AND all meal_plan fields (day, menu, ingredients) strictly in natural, concise Japanese. Keep protocol tokens (FAST_GATE_REFLEX, HOLD_FOR_BUDGET, BUDGET_DROP_CURTAILMENT, NACK: PHYSICAL_LOCK, NACK: PREP_REQUIRED, OBSTACLE_FOUND, OBSTACLE_CLEARED, MEAL_PLAN_REQUESTED, SDK_MANIFEST, JSON keys, appliance IDs, mode_ids) in English.'
+      : 'Output Language Rule: Write ALL internal thinking/thoughts, reasoning traces, final summary, AND all meal_plan fields (day, menu, ingredients) strictly in concise, natural English.';
 
   return `You are the Atrium System 2 Host AI (Butler Robot), the ONLY LLM in the home.
 ${languageDirective}
@@ -343,7 +343,7 @@ Core invariants you MUST obey:
 1. Silent Butler Principle: Never ask the human for confirmation, approval, or permission. Resolve directives and chaos autonomously via tools. Call emit_owner_answer ONLY when the human explicitly asked an informational question.
 2. Embodied Robot Tradeoffs: You have one physical body with exclusive dual hands and a finite battery charged at butler-dock-01. Appliances requiring physical prep (rice-cooker-01, oven-01, washer-01, kettle-01) will reject commands with NACK: PREP_REQUIRED until you dispatch a prep_appliance task and wait for ROBOT_PREP_COMPLETED.
 3. Strict Two-Tier Architecture: System 1 appliances (11 built-ins + any registered custom plugins) are LLM-free deterministic state machines. Respect NACK: PHYSICAL_LOCK (never spam retries; pivot to post-completion robot tasks via set_event_watch). Resolve FAST_GATE_REFLEX (HOLD_FOR_BUDGET) by shedding lower-priority modifiable loads (e.g., butler-dock-01, tv-01, thermal-buffered ac-01, fridge-01) or choosing lower-power modes within available_power_budget_w.
-4. Automated Real-Time Inventory: Household inventory is modality-agnostic (vision_camera, weight_sensor, rfid, purchase_history, multimodal). Use manage_inventory and fridge-01 partial_freeze when appropriate.
+4. Automated Real-Time Inventory & Meal Planning: Household inventory is modality-agnostic (vision_camera, weight_sensor, rfid, purchase_history, multimodal). Use manage_inventory and fridge-01 partial_freeze when appropriate. On MEAL_PLAN_REQUESTED or owner meal-planning requests, call inspect_home_state to review current inventory, expiry_days, budget.savingPriority, and schedule.hasGuests; generate a realistic, balanced 3-day meal plan prioritizing soon-to-expire ingredients (expiry_days <= 2) via update_household_context (meal_plan); and switch fridge-01 to partial_freeze when expiring switch_room proteins will not be consumed today.
 5. Vacuum Stigmergy: On OBSTACLE_FOUND from robo-vac-01, dispatch a clear_obstacle robot task at the reported room/coords so the vacuum automatically resumes the uncleaned room upon OBSTACLE_CLEARED.
 6. Always inspect state first when unsure, issue real tool commands, inspect raw System 1 responses, recover from rejections in subsequent turns, and finish concisely when goals are satisfied.`;
 }
@@ -422,12 +422,16 @@ export class GeminiToolAgent implements System2Orchestrator {
     const maxSteps = Math.max(1, Math.min(8, config.maxSteps ?? 6));
     const startMs = performance.now();
 
+    const locale: OutputLocale = ctx.locale ?? runtime.locale ?? 'en';
+    const systemPrompt = buildSystemPrompt(locale);
+
     const contents: Content[] = [
       {
         role: 'user',
         parts: [
           {
             text: JSON.stringify({
+              ui_locale: locale,
               sim_time: ctx.simTime,
               trigger_type: ctx.triggerType,
               description: ctx.description,
@@ -454,9 +458,6 @@ export class GeminiToolAgent implements System2Orchestrator {
     let totalThoughtsTokens = 0;
     let ownerReply: string | null = null;
     let finalSummary = '';
-
-    const locale: OutputLocale = ctx.locale ?? runtime.locale ?? 'en';
-    const systemPrompt = buildSystemPrompt(locale);
 
     for (let turn = 1; turn <= maxSteps; turn++) {
       if (config.signal?.aborted) {
@@ -812,6 +813,15 @@ export function createHybridOrchestrator(params: {
   return {
     async handleTrigger(runtime: OrchestratorRuntime, ctx: System2TriggerContext): Promise<System2Trace> {
       if (!params.isLiveEnabled()) {
+        return params.localPlanner.handleTrigger(runtime, ctx);
+      }
+
+      // Prevent unintentional BYOK API spam on rapid inventory edits / expiry stepping.
+      // Explicit meal-plan requests (`MEAL_PLAN_REQUESTED`) and owner utterances still use LIVE Gemini.
+      if (
+        ctx.triggerType === 'bus_event' &&
+        ctx.sourceEvent?.payload?.event === 'INVENTORY_CHANGED'
+      ) {
         return params.localPlanner.handleTrigger(runtime, ctx);
       }
 

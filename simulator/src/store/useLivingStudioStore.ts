@@ -105,6 +105,7 @@ interface LivingStudioStore {
   advanceInventoryExpiry: (days?: number) => void;
   updateBudget: (patch: Partial<HouseholdMcpState['budget']>) => void;
   updateSchedule: (patch: Partial<HouseholdMcpState['schedule']>) => void;
+  replanMeals: () => void;
   registerCustomApplianceJson: (rawJson: string) => { ok: true; applianceId: string } | { ok: false; errors: string[] };
   resetSimulation: () => void;
 
@@ -341,6 +342,11 @@ export const useLivingStudioStore = create<LivingStudioStore>((set, get) => {
 
     updateSchedule: (patch) => {
       engine.updateSchedule(patch);
+    },
+
+    replanMeals: () => {
+      if (get().snapshot.isThinking) return;
+      void engine.requestMealPlanUpdate();
     },
 
     registerCustomApplianceJson: (rawJson) => {

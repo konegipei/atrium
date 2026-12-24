@@ -54,6 +54,7 @@ type ParsedGoal =
   | { kind: 'set_lighting'; modeId: 'off' | 'eco' | 'bright' }
   | { kind: 'set_guests'; hasGuests: boolean }
   | { kind: 'set_return_time'; time: string }
+  | { kind: 'plan_meals' }
   | { kind: 'query_status'; topic: 'power' | 'inventory' | 'meal_plan' | 'robot' | 'general' };
 
 /**
@@ -127,6 +128,15 @@ export function parseCompositeGoals(utterance: string): ParsedGoal[] {
     goals.push({ kind: 'cancel_oven' });
   } else if (cancelSideDish) {
     goals.push({ kind: 'cancel_oven' });
+  }
+
+  // Meal planning request (avoid intercepting dinner cancellation)
+  if (
+    !cancelDinner &&
+    (/(献立|メニュー|夕飯|晩ご飯|晩ごはん).*(作って|考えて|提案|編成|決めて|更新|立てて)/i.test(text) ||
+      /(plan|create|make|generate|suggest|update|rebuild)\s+(?:a\s+|the\s+|my\s+)?(meal plan|meals|menu|dinner)/i.test(text))
+  ) {
+    goals.push({ kind: 'plan_meals' });
   }
 
   // Oven / microwave
@@ -369,31 +379,8 @@ export class LocalConstraintPlanner implements System2Orchestrator {
             ? 'TARGET_TEMP_REACHED を検知。執事ロボットの配膳タスクを登録しました。'
             : 'TARGET_TEMP_REACHED received. Queued robot tea-serving task.'
         );
-      } else if (evt === 'INVENTORY_CHANGED') {
-        const mcp = runtime.getMcp();
-        const rebuilt = this.buildInventoryMealPlan(mcp.inventory, isJa);
-        runtime.updateMcp((draft) => {
-          draft.mealPlan = rebuilt;
-        });
-        recordTool('update_household_context', { meal_plan_days: rebuilt.length }, { ok: true });
-        thoughts.push(
-          isJa
-            ? `INVENTORY_CHANGED を検知。最新在庫（${mcp.inventory.length}品目）の消費期限順に献立を再編成しました。`
-            : `INVENTORY_CHANGED detected. Rebuilt meal plan from ${mcp.inventory.length} live inventory item(s).`
-        );
-        const expiringSoon = mcp.inventory.some((i) => i.expiry_days <= 1 && i.zone === 'switch_room');
-        if (expiringSoon && runtime.bus.getNode('fridge-01')) {
-          this.dispatchWithBudgetArbitration(
-            runtime,
-            'fridge-01',
-            'partial_freeze',
-            'Preserve expiring protein via partial freeze (-3C)',
-            undefined,
-            isJa,
-            recordTool,
-            thoughts
-          );
-        }
+      } else if (evt === 'INVENTORY_CHANGED' || evt === 'MEAL_PLAN_REQUESTED') {
+        this.applyMealPlanAndFreshnessGuard(runtime, evt, isJa, recordTool, thoughts);
       } else if (evt === 'HEAVY_DIRT_DETECTED') {
         this.handleWashGoal(runtime, true, false, isJa, recordTool, thoughts);
       }
@@ -660,6 +647,10 @@ export class LocalConstraintPlanner implements System2Orchestrator {
         }
         case 'charge_robot': {
           thoughts.push(this.handleChargeGoal(runtime, goal.urgent, isJa, recordTool, thoughts));
+          break;
+        }
+        case 'plan_meals': {
+          this.applyMealPlanAndFreshnessGuard(runtime, 'MEAL_PLAN_REQUESTED', isJa, recordTool, thoughts);
           break;
         }
       }
@@ -967,6 +958,39 @@ export class LocalConstraintPlanner implements System2Orchestrator {
     }
   }
 
+  private applyMealPlanAndFreshnessGuard(
+    runtime: OrchestratorRuntime,
+    eventLabel: 'INVENTORY_CHANGED' | 'MEAL_PLAN_REQUESTED',
+    isJa: boolean,
+    recordTool: (name: string, args: Record<string, unknown>, result: unknown) => void,
+    thoughts: string[]
+  ): void {
+    const mcp = runtime.getMcp();
+    const rebuilt = this.buildInventoryMealPlan(mcp.inventory, isJa);
+    runtime.updateMcp((draft) => {
+      draft.mealPlan = rebuilt;
+    });
+    recordTool('update_household_context', { meal_plan_days: rebuilt.length }, { ok: true });
+    thoughts.push(
+      isJa
+        ? `${eventLabel} を検知。最新在庫（${mcp.inventory.length}品目）の消費期限・食材区分から ${rebuilt.length} 日分の献立を再編成しました。`
+        : `${eventLabel} detected. Rebuilt ${rebuilt.length}-day meal plan from ${mcp.inventory.length} live inventory item(s).`
+    );
+    const expiringSoon = mcp.inventory.some((i) => i.expiry_days <= 1 && i.zone === 'switch_room');
+    if (expiringSoon && runtime.bus.getNode('fridge-01')) {
+      this.dispatchWithBudgetArbitration(
+        runtime,
+        'fridge-01',
+        'partial_freeze',
+        'Preserve expiring protein via partial freeze (-3C)',
+        undefined,
+        isJa,
+        recordTool,
+        thoughts
+      );
+    }
+  }
+
   private buildInventoryMealPlan(inventory: InventoryItem[], isJa: boolean): MealPlanItem[] {
     const sorted = [...inventory].sort((a, b) => a.expiry_days - b.expiry_days);
     if (sorted.length === 0) {
@@ -979,23 +1003,86 @@ export class LocalConstraintPlanner implements System2Orchestrator {
         },
       ];
     }
+
+    const isMainProtein = (item: InventoryItem): boolean =>
+      item.zone === 'switch_room' ||
+      (item.zone === 'main_room' && /tofu|egg|natto|cheese|豆腐|卵|納豆|チーズ/i.test(item.name)) ||
+      (item.zone === 'freezer' && /gyoza|shrimp|udon|餃子|えび|うどん/i.test(item.name));
+
+    const isVegetable = (item: InventoryItem): boolean =>
+      item.zone === 'veg_room' ||
+      (item.zone === 'freezer' && /broccoli|edamame|corn|ブロッコリー|枝豆|コーン/i.test(item.name));
+
+    const mains = sorted.filter(isMainProtein);
+    const vegs = sorted.filter(isVegetable);
+    const misoOrSoup = sorted.find((i) => /miso|味噌|noodle soup|めんつゆ/i.test(i.name));
+
     const labels = isJa
       ? ['今日（夕食）', '明日（夕食）', '明後日（夕食）']
       : ['Today (Dinner)', 'Tomorrow (Dinner)', 'Day 3 (Dinner)'];
+
+    const usedIds = new Set<string>();
+    const pickNext = (pool: InventoryItem[], allowReuseFallback: boolean): InventoryItem | null => {
+      const fresh = pool.find((i) => !usedIds.has(i.item_id));
+      if (fresh) {
+        usedIds.add(fresh.item_id);
+        return fresh;
+      }
+      return allowReuseFallback ? (pool[0] ?? null) : null;
+    };
+
+    const jaTemplates = [
+      (main: string, veg: string, side: string | null) =>
+        side ? `${main}と${veg}の炒め物・${side}` : `${main}と${veg}の炒め物`,
+      (main: string, veg: string, side: string | null) =>
+        side ? `${main}のグリル・${veg}の付け合わせ・${side}` : `${main}のグリル・${veg}の付け合わせ`,
+      (main: string, veg: string, side: string | null) =>
+        side ? `${main}と${veg}の和風ソテー・${side}` : `${main}と${veg}の和風ソテー`,
+    ];
+    const enTemplates = [
+      (main: string, veg: string, side: string | null) =>
+        side ? `${main} & ${veg} Stir-Fry with ${side}` : `${main} & ${veg} Stir-Fry`,
+      (main: string, veg: string, side: string | null) =>
+        side ? `Roasted ${main} with ${veg} & ${side}` : `Roasted ${main} with ${veg}`,
+      (main: string, veg: string, side: string | null) =>
+        side ? `Savory ${main} & ${veg} Skillet with ${side}` : `Savory ${main} & ${veg} Skillet`,
+    ];
+
     return labels.map((day, idx) => {
-      const primary = sorted[idx % sorted.length];
-      const secondary = sorted.length > 1 ? sorted[(idx + 1) % sorted.length] : null;
-      const ingredients =
-        secondary && secondary.item_id !== primary.item_id
-          ? [`${primary.name} ${primary.amount}`, `${secondary.name} ${secondary.amount}`]
-          : [`${primary.name} ${primary.amount}`];
-      const menu = isJa
-        ? secondary && secondary.item_id !== primary.item_id
-          ? `${primary.name}と${secondary.name}のグリル`
-          : `${primary.name}のシンプルソテー`
-        : secondary && secondary.item_id !== primary.item_id
-          ? `${primary.name} & ${secondary.name} Skillet`
-          : `Simple ${primary.name} Grill`;
+      const main = pickNext(mains, true) ?? pickNext(sorted, true)!;
+      const veg = pickNext(vegs, false) ?? sorted.find((i) => !usedIds.has(i.item_id) && i.item_id !== main.item_id) ?? null;
+      if (veg) usedIds.add(veg.item_id);
+      const secondVeg = vegs.find((i) => !usedIds.has(i.item_id) && i.expiry_days <= 4) ?? null;
+      if (secondVeg) usedIds.add(secondVeg.item_id);
+
+      const ingredients = [`${main.name} ${main.amount}`];
+      if (veg) ingredients.push(`${veg.name} ${veg.amount}`);
+      if (secondVeg) ingredients.push(`${secondVeg.name} ${secondVeg.amount}`);
+
+      let sideLabel: string | null = null;
+      if (secondVeg) {
+        sideLabel = isJa
+          ? misoOrSoup
+            ? `${secondVeg.name}の味噌汁`
+            : `${secondVeg.name}のサラダ`
+          : misoOrSoup
+            ? `${secondVeg.name} Soup`
+            : `${secondVeg.name} Salad`;
+        if (misoOrSoup && !ingredients.some((x) => x.startsWith(misoOrSoup.name))) {
+          ingredients.push(misoOrSoup.name);
+        }
+      }
+
+      const menu = veg
+        ? (isJa ? jaTemplates[idx % jaTemplates.length] : enTemplates[idx % enTemplates.length])(
+            main.name,
+            veg.name,
+            sideLabel
+          )
+        : isJa
+          ? `${main.name}のシンプルソテー`
+          : `Simple ${main.name} Grill`;
+
       return { day, menu, ingredients, status: 'modified' as const };
     });
   }

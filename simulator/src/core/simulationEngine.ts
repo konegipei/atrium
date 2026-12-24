@@ -10,6 +10,7 @@ import {
   ALL_BUILTIN_MANIFESTS,
   createDefaultPowerBudget,
   createInitialHouseholdMcp,
+  localizeDefaultHouseholdMcp,
   validateAndNormalizeManifest,
 } from './manifests';
 import {
@@ -83,6 +84,7 @@ const AUTONOMOUS_WAKE_EVENTS = new Set([
   'WASH_COMPLETED',
   'TARGET_TEMP_REACHED',
   'INVENTORY_CHANGED',
+  'MEAL_PLAN_REQUESTED',
   'HEAVY_DIRT_DETECTED',
   'BUDGET_CURTAILED',
   'HOLD_FOR_BUDGET',
@@ -121,7 +123,7 @@ export class SimulationEngine {
     this.simTimeSec = options.initialSimTimeSec ?? DEFAULT_START_SEC;
     this.locale = options.locale ?? 'en';
     this.orchestrator = options.orchestrator ?? new LocalConstraintPlanner();
-    this.mcp = createInitialHouseholdMcp();
+    this.mcp = createInitialHouseholdMcp(this.locale);
 
     const budget = createDefaultPowerBudget(undefined, formatSimTime(this.simTimeSec));
     if (options.initialBudgetW !== undefined) {
@@ -211,7 +213,11 @@ export class SimulationEngine {
   }
 
   public setLocale(locale: OutputLocale): void {
-    this.locale = locale;
+    if (locale !== this.locale) {
+      this.mcp = localizeDefaultHouseholdMcp(this.mcp, this.locale, locale);
+      this.bus.getNode('fridge-01')?.updateSensors({ inventory: this.mcp.inventory });
+      this.locale = locale;
+    }
     this.notify();
   }
 
@@ -610,6 +616,36 @@ export class SimulationEngine {
   }
 
   /**
+   * Explicitly requests System 2 (Gemini LIVE when enabled, otherwise LocalConstraintPlanner)
+   * to rebuild the 3-day meal plan from the live refrigerator inventory in the current UI locale.
+   */
+  public requestMealPlanUpdate(): Promise<void> {
+    const fridge = this.bus.getNode('fridge-01');
+    if (fridge) {
+      const pkt = fridge.broadcastState(
+        this.simTimeSec,
+        `Smart Fridge: MEAL_PLAN_REQUESTED (${this.mcp.inventory.length} items)`,
+        {
+          event: 'MEAL_PLAN_REQUESTED',
+          inventory_count: this.mcp.inventory.length,
+        },
+        'info'
+      );
+      this.bus.emit(pkt);
+      this.notify();
+      return this.orchestrationChain;
+    }
+    return this.enqueueSystem2({
+      triggerType: 'owner_utterance',
+      description: 'MEAL_PLAN_REQUESTED',
+      ownerUtterance: this.locale === 'ja' ? '冷蔵庫の在庫で献立を作って' : 'Create a meal plan from the fridge',
+      simTimeSec: this.simTimeSec,
+      simTime: formatSimTime(this.simTimeSec),
+      locale: this.locale,
+    });
+  }
+
+  /**
    * Validates a wire-format `spec/v0.1` SDK_MANIFEST JSON and dynamically registers
    * the appliance as a live System 1 node on the single-gate M2M bus!
    */
@@ -685,7 +721,7 @@ export class SimulationEngine {
     this.traces = [];
     this.pendingMarker = undefined;
     this.lastSampleSec = -999;
-    this.mcp = createInitialHouseholdMcp();
+    this.mcp = createInitialHouseholdMcp(this.locale);
 
     const budget = createDefaultPowerBudget(undefined, formatSimTime(this.simTimeSec));
     if (initialBudgetW !== undefined) {
