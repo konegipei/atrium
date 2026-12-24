@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The Atrium Authors
+// SPDX-License-Identifier: Apache-2.0
+
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Eye, EyeOff, KeyRound, ShieldCheck, X } from 'lucide-react';
 import { GEMINI_MODEL_PRESETS, ThinkingLevel } from '../core';

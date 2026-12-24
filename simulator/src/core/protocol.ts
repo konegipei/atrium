@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The Atrium Authors
+// SPDX-License-Identifier: Apache-2.0
+
 export const PROTOCOL_VERSION = 'atrium/v0.1' as const;
 export const SDK_VERSION = '2.2.0-edge' as const;
 

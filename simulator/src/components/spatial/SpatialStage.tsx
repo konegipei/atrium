@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The Atrium Authors
+// SPDX-License-Identifier: Apache-2.0
+
 import React, { useRef, useState } from 'react';
 import { Code2, Database, Layers, Network, PlugZap, ShieldAlert, X } from 'lucide-react';
 import { FLOORPLAN_HEIGHT, FLOORPLAN_WIDTH } from '../../core';

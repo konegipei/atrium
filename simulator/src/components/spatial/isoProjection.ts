@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The Atrium Authors
+// SPDX-License-Identifier: Apache-2.0
+
 export const ISO_VIEWBOX_WIDTH = 800;
 export const ISO_VIEWBOX_HEIGHT = 465;
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The Atrium Authors
+// SPDX-License-Identifier: Apache-2.0
+
 import React from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { GanttSegment } from '../core';

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The Atrium Authors
+// SPDX-License-Identifier: Apache-2.0
+
 import React from 'react';
 import { FloorObstacle, RobotState, VacuumState, getDockChargeLogicalPos } from '../../core';
 import { TranslationKey } from '../../i18n/dict';

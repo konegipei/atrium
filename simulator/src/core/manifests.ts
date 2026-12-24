@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The Atrium Authors
+// SPDX-License-Identifier: Apache-2.0
+
 import jpProfileJson from '../../../profiles/jp-100v-30a/profile.json';
 import {
   ApplianceId,

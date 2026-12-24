@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The Atrium Authors
+// SPDX-License-Identifier: Apache-2.0
+
 import { useEffect } from 'react';
 import { ByokModal } from './components/ByokModal';
 import { LeftConsole } from './components/LeftConsole';

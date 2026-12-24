@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The Atrium Authors
+// SPDX-License-Identifier: Apache-2.0
+
 import { ApplianceNode } from './applianceNode';
 import { getRoomAtPoint, getStandPosForAppliance, registerCustomApplianceSlot } from './floorplan';
 import { InventoryMutationOp, LocalConstraintPlanner, System2Orchestrator } from './localPlanner';
