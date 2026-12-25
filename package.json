@@ -8,9 +8,9 @@
     "simulator"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=simulator",
+    "dev": "npm run build -w packages/protocol && npm run build -w packages/appliance-sdk && npm run dev --workspace=simulator",
     "build": "npm run build -w packages/protocol && npm run build -w packages/appliance-sdk && npm run build -w simulator",
-    "test": "npm run test -w packages/protocol && npm run test -w packages/appliance-sdk && npm run test -w simulator",
+    "test": "npm run build -w packages/protocol && npm run test -w packages/protocol && npm run build -w packages/appliance-sdk && npm run test -w packages/appliance-sdk && npm run test -w simulator",
     "check:licenses": "node scripts/check-licenses.mjs"
   },
   "devDependencies": {

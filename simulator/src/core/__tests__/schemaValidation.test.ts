@@ -47,11 +47,17 @@ describe('JSON Schema Draft 2020-12 validation (spec/v0.1)', () => {
     expect(typeof validateProfile).toBe('function');
   });
 
-  it('validates jp-100v-30a reference profile and rejects invalid profiles', () => {
+  it('validates all canonical regional reference profiles and rejects invalid profiles', () => {
     const { validateProfile } = createValidator();
-    const jpProfile = readJson('profiles/jp-100v-30a/profile.json');
+    const profileIds = ['jp-100v-30a', 'eu-230v-16a', 'us-120v-dr'];
+    let jpProfile: Record<string, unknown> = {};
 
-    expect(validateProfile(jpProfile)).toBe(true);
+    for (const id of profileIds) {
+      const profile = readJson(`profiles/${id}/profile.json`);
+      if (id === 'jp-100v-30a') jpProfile = profile;
+      const valid = validateProfile(profile);
+      expect(valid, `${id}: ${JSON.stringify(validateProfile.errors)}`).toBe(true);
+    }
 
     // Invalid power_budget.source
     const badSource = structuredClone(jpProfile) as {

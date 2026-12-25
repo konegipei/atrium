@@ -7,7 +7,8 @@ import { InventoryMutationOp, LocalConstraintPlanner, System2Orchestrator } from
 import { M2MBus } from './m2mBus';
 import {
   ALL_BUILTIN_APPLIANCE_IDS,
-  ALL_BUILTIN_MANIFESTS,
+  DEFAULT_REFERENCE_PROFILE,
+  createBuiltinManifests,
   createDefaultPowerBudget,
   createInitialHouseholdMcp,
   localizeDefaultHouseholdMcp,
@@ -27,6 +28,7 @@ import {
   Point2D,
   PowerBudgetSource,
   PowerBudgetState,
+  ReferenceProfile,
   RobotState,
   RoomId,
   SimSpeedMultiplier,
@@ -46,6 +48,7 @@ export interface EngineSnapshot {
   simTimeSec: number;
   simTime: string;
   locale: OutputLocale;
+  profile: ReferenceProfile;
   speedMultiplier: SimSpeedMultiplier;
   reflexSlowMoActive: boolean;
   powerBudget: PowerBudgetState;
@@ -67,6 +70,7 @@ export interface SimulationEngineOptions {
   orchestrator?: System2Orchestrator;
   initialBudgetW?: number;
   locale?: OutputLocale;
+  profile?: ReferenceProfile;
 }
 
 const DEFAULT_START_SEC = 15 * 3600 + 30 * 60; // 15:30:00
@@ -103,6 +107,7 @@ export class SimulationEngine {
   private orchestrator: System2Orchestrator;
   private simTimeSec: number;
   private locale: OutputLocale;
+  private profile: ReferenceProfile;
   private speedMultiplier: SimSpeedMultiplier = 1;
   private reflexSlowMoTicksRemaining = 0;
   private mcp: HouseholdMcpState;
@@ -122,10 +127,11 @@ export class SimulationEngine {
   constructor(options: SimulationEngineOptions = {}) {
     this.simTimeSec = options.initialSimTimeSec ?? DEFAULT_START_SEC;
     this.locale = options.locale ?? 'en';
+    this.profile = structuredClone(options.profile ?? DEFAULT_REFERENCE_PROFILE);
     this.orchestrator = options.orchestrator ?? new LocalConstraintPlanner();
-    this.mcp = createInitialHouseholdMcp(this.locale);
+    this.mcp = createInitialHouseholdMcp(this.locale, this.profile);
 
-    const budget = createDefaultPowerBudget(undefined, formatSimTime(this.simTimeSec));
+    const budget = createDefaultPowerBudget(this.profile, formatSimTime(this.simTimeSec));
     if (options.initialBudgetW !== undefined) {
       budget.availablePowerBudgetW = Math.min(budget.breakerHardLimitW, Math.max(500, options.initialBudgetW));
     }
@@ -150,8 +156,9 @@ export class SimulationEngine {
   }
 
   private createInitialNodes(): ApplianceNode[] {
+    const manifests = createBuiltinManifests(this.profile);
     return ALL_BUILTIN_APPLIANCE_IDS.map((id) => {
-      const manifest = ALL_BUILTIN_MANIFESTS[id];
+      const manifest = manifests[id];
       switch (id) {
         case 'butler-dock-01':
           return new ApplianceNode(manifest, {
@@ -225,6 +232,15 @@ export class SimulationEngine {
     return this.locale;
   }
 
+  public getReferenceProfile(): ReferenceProfile {
+    return structuredClone(this.profile);
+  }
+
+  public setReferenceProfile(profile: ReferenceProfile): void {
+    this.profile = structuredClone(profile);
+    this.reset();
+  }
+
   public setOrchestrator(orchestrator: System2Orchestrator): void {
     this.orchestrator = orchestrator;
   }
@@ -244,6 +260,7 @@ export class SimulationEngine {
       simTimeSec: this.simTimeSec,
       simTime: formatSimTime(this.simTimeSec),
       locale: this.locale,
+      profile: structuredClone(this.profile),
       speedMultiplier: this.speedMultiplier,
       reflexSlowMoActive: this.reflexSlowMoTicksRemaining > 0,
       powerBudget: this.bus.getPowerBudget(),
@@ -721,9 +738,9 @@ export class SimulationEngine {
     this.traces = [];
     this.pendingMarker = undefined;
     this.lastSampleSec = -999;
-    this.mcp = createInitialHouseholdMcp(this.locale);
+    this.mcp = createInitialHouseholdMcp(this.locale, this.profile);
 
-    const budget = createDefaultPowerBudget(undefined, formatSimTime(this.simTimeSec));
+    const budget = createDefaultPowerBudget(this.profile, formatSimTime(this.simTimeSec));
     if (initialBudgetW !== undefined) {
       budget.availablePowerBudgetW = Math.min(budget.breakerHardLimitW, Math.max(500, initialBudgetW));
     }
@@ -731,13 +748,22 @@ export class SimulationEngine {
     for (const node of this.createInitialNodes()) {
       this.bus.registerNode(node);
     }
-    this.bus.setBreakerHardLimit(budget.breakerHardLimitW, this.simTimeSec);
-    this.bus.setPowerBudget(budget.availablePowerBudgetW, budget.source, this.simTimeSec);
+    this.suppressAutonomousBudgetWake = true;
+    try {
+      this.bus.setBreakerHardLimit(budget.breakerHardLimitW, this.simTimeSec);
+      this.bus.setPowerBudget(budget.availablePowerBudgetW, budget.source, this.simTimeSec);
+    } finally {
+      this.suppressAutonomousBudgetWake = false;
+    }
 
     const freshRobot = new RobotBody({ pos: { x: 32, y: 24 }, batterySocPct: 86 });
     Object.assign(this.robot, freshRobot);
     const freshVac = new VacuumBody();
     Object.assign(this.vacuum, freshVac);
+
+    for (const node of this.bus.getAllNodes()) {
+      this.bus.emit(node.publishManifest(this.simTimeSec));
+    }
 
     this.recordTimelineSample(true);
     this.syncGanttSegments();

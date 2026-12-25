@@ -14,7 +14,9 @@
     "breaker_hard_limit_w": 3000,
     "available_power_budget_w": 3000,
     "caution_threshold_ratio": 0.8667,
-    "source": "static_contract"
+    "source": "static_contract",
+    "slider_min_w": 1500,
+    "chaos_drop_target_w": 1800
   },
   "billing": {
     "currency": "JPY",

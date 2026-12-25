@@ -11,9 +11,9 @@ import {
   type PowerBudgetState,
   type ReferenceProfile,
 } from '@atrium-protocol/protocol';
-import { DEFAULT_REFERENCE_PROFILE } from './generated/defaultProfile.js';
+import { DEFAULT_REFERENCE_PROFILE } from './profiles.js';
 
-export { DEFAULT_REFERENCE_PROFILE, validateAndNormalizeManifest };
+export { validateAndNormalizeManifest };
 
 export const DEFAULT_BREAKER_HARD_LIMIT_W =
   DEFAULT_REFERENCE_PROFILE.power_budget.breaker_hard_limit_w;

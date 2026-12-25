@@ -1,0 +1,25 @@
+{
+  "schema_version": "0.1",
+  "profile_id": "eu-230v-16a",
+  "name": "Europe Residential 230V / 16A Single-Phase Circuit",
+  "description": "European 230V / 50Hz / 16A residential power ceiling (3,680W) designed to verify cross-appliance power arbitration and tariff-aware scheduling under high-voltage grids.",
+  "region": "EU",
+  "locale": "en-IE",
+  "grid": {
+    "nominal_voltage_v": 230,
+    "frequency_hz": "50",
+    "main_breaker_amperes": 16
+  },
+  "power_budget": {
+    "breaker_hard_limit_w": 3680,
+    "available_power_budget_w": 3680,
+    "caution_threshold_ratio": 0.85,
+    "source": "static_contract",
+    "slider_min_w": 1800,
+    "chaos_drop_target_w": 2200
+  },
+  "billing": {
+    "currency": "EUR",
+    "default_tariff_per_kwh": 0.32
+  }
+}

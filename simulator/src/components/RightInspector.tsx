@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { HomeM2MPacket, InventoryItem, SensingSource } from '../core';
+import { HomeM2MPacket, InventoryItem, ReferenceProfile, SensingSource } from '../core';
 import { TranslationKey } from '../i18n/dict';
 import { createTranslator } from '../i18n/useLocale';
 import { useLivingStudioStore } from '../store/useLivingStudioStore';
@@ -39,47 +39,59 @@ const ZONE_KEY_MAP: Record<InventoryItem['zone'], TranslationKey> = {
   freezer: 'right.mcp.zoneFreezer',
 };
 
-const SAMPLE_PLUGIN_MANIFEST = JSON.stringify(
-  {
-    protocol: 'atrium/v0.1',
-    packet_type: 'SDK_MANIFEST',
-    sdk_version: '2.2.0-edge',
-    device_uri: 'sdk://appliance/dishwasher-01',
-    implementation_mode: 'native_sdk',
-    identity: {
-      category: 'heat_pump_drum_washer_dryer',
-      reference_class: 'built_in_dishwasher',
-      reference_model: 'Generic Built-in Dishwasher',
-      tier: 1,
-      location: 'kitchen',
-      rated_voltage_v: 100,
-      rated_frequency_hz: '50/60',
-      max_rated_power_w: 1100,
-      standby_power_w: 1,
-      edge_reflex_latency_ms: 8,
+function buildSamplePluginManifest(profile: ReferenceProfile): string {
+  return JSON.stringify(
+    {
+      protocol: 'atrium/v0.1',
+      packet_type: 'SDK_MANIFEST',
+      sdk_version: '2.2.0-edge',
+      device_uri: 'sdk://appliance/dishwasher-01',
+      implementation_mode: 'native_sdk',
+      identity: {
+        category: 'heat_pump_drum_washer_dryer',
+        reference_class: 'built_in_dishwasher',
+        reference_model: 'Generic Built-in Dishwasher',
+        tier: 1,
+        location: 'kitchen',
+        rated_voltage_v: profile.grid.nominal_voltage_v,
+        rated_frequency_hz: profile.grid.frequency_hz,
+        max_rated_power_w: 1100,
+        standby_power_w: 1,
+        edge_reflex_latency_ms: 8,
+      },
+      physical_io_requirements: {
+        requires_human_or_robot_prep: true,
+        prep_duration_min: 1.5,
+        prep_actions: ['Load dishes and detergent'],
+        notes: 'Custom plugin node.',
+      },
+      operating_modes: [
+        { mode_id: 'idle', label: 'Idle', total_duration_min: 0, peak_power_w: 0 },
+        { mode_id: 'eco_wash', label: 'Eco Wash', total_duration_min: 45, peak_power_w: 900 },
+      ],
+      deterministic_guards: {
+        fast_gate_enabled: true,
+        breaker_hard_limit_w: profile.power_budget.breaker_hard_limit_w,
+        curtailment_priority: 35,
+        curtailment_fallback_mode: 'idle',
+        physical_locks: [],
+      },
+      telemetry_schema: {},
     },
-    physical_io_requirements: {
-      requires_human_or_robot_prep: true,
-      prep_duration_min: 1.5,
-      prep_actions: ['Load dishes and detergent'],
-      notes: 'Custom plugin node.',
-    },
-    operating_modes: [
-      { mode_id: 'idle', label: 'Idle', total_duration_min: 0, peak_power_w: 0 },
-      { mode_id: 'eco_wash', label: 'Eco Wash', total_duration_min: 45, peak_power_w: 900 },
-    ],
-    deterministic_guards: {
-      fast_gate_enabled: true,
-      breaker_hard_limit_w: 3000,
-      curtailment_priority: 35,
-      curtailment_fallback_mode: 'idle',
-      physical_locks: [],
-    },
-    telemetry_schema: {},
-  },
-  null,
-  2
-);
+    null,
+    2
+  );
+}
+
+function formatCurrencyAmount(amount: number, currency: string): string {
+  const formatted =
+    currency === 'JPY'
+      ? Math.round(amount).toLocaleString('en-US')
+      : Number.isInteger(amount)
+        ? amount.toLocaleString('en-US')
+        : amount.toFixed(2);
+  return `${formatted} ${currency}`;
+}
 
 function getPacketTone(pkt: HomeM2MPacket): { dot: string; text: string } {
   if (pkt.packet_type === 'FAST_GATE_REFLEX') {
@@ -729,6 +741,41 @@ export const RightInspector: React.FC = () => {
                   {t('right.mcp.contextTitle')}
                 </h3>
                 <div className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
+                  <div className="flex items-center justify-between gap-2 py-1.5 px-1 -mx-1">
+                    <span className="text-[var(--ink-secondary)] shrink-0">
+                      {t('right.mcp.gridSpec')}
+                    </span>
+                    <span className="font-mono text-[10px] font-semibold text-[var(--ink-primary)] truncate">
+                      {snapshot.profile.profile_id} · {snapshot.profile.grid.nominal_voltage_v}V/{snapshot.profile.grid.main_breaker_amperes}A
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 py-1.5 px-1 -mx-1">
+                    <span className="text-[var(--ink-secondary)] shrink-0">
+                      {t('right.mcp.monthlyBudget')}
+                    </span>
+                    <span className="font-mono text-[10px] font-semibold tabular-nums text-[var(--ink-primary)]">
+                      {formatCurrencyAmount(
+                        snapshot.mcp.budget.currentSpent,
+                        snapshot.mcp.budget.currency
+                      )}{' '}
+                      / {formatCurrencyAmount(
+                        snapshot.mcp.budget.monthlyLimit,
+                        snapshot.mcp.budget.currency
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 py-1.5 px-1 -mx-1">
+                    <span className="text-[var(--ink-secondary)] shrink-0">
+                      {t('right.mcp.tariff')}
+                    </span>
+                    <span className="font-mono text-[10px] font-semibold tabular-nums text-[var(--ink-secondary)]">
+                      {snapshot.profile.billing.default_tariff_per_kwh}{' '}
+                      {snapshot.profile.billing.currency}/kWh
+                    </span>
+                  </div>
+
                   <button
                     type="button"
                     aria-pressed={snapshot.mcp.budget.savingPriority}
@@ -865,7 +912,7 @@ export const RightInspector: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        setPluginJson(SAMPLE_PLUGIN_MANIFEST);
+                        setPluginJson(buildSamplePluginManifest(snapshot.profile));
                         setPluginStatus(null);
                       }}
                       className="text-[10.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] underline decoration-[var(--border-strong)] underline-offset-2 cursor-pointer"

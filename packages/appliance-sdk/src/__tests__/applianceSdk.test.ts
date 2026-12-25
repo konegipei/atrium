@@ -11,9 +11,14 @@ import {
   ALL_BUILTIN_MANIFESTS,
   ApplianceManifestRegistry,
   ApplianceNode,
+  BUILTIN_REFERENCE_PROFILES,
   M2MBus,
   createBuiltinManifests,
   createDefaultPowerBudget,
+  getProfileChaosDropTargetW,
+  getProfilePowerSliderMinW,
+  getReferenceProfile,
+  listReferenceProfiles,
   validateAndNormalizeManifest,
 } from '../index.js';
 
@@ -112,6 +117,28 @@ describe('@atrium-protocol/appliance-sdk (standalone Node runtime, zero UI/brows
     expect(curtailment.skippedLocked).toContain('rice-cooker-01');
     expect(bus.getNode('rice-cooker-01')!.getSnapshot().phase).toBe('boiling');
     expect(bus.getTotalPowerW()).toBeLessThanOrEqual(1800);
+  });
+
+  it('exposes all canonical regional profiles synced from profiles/ with slider and chaos targets', () => {
+    const profiles = listReferenceProfiles();
+    expect(profiles.map((p) => p.profile_id)).toEqual([
+      'jp-100v-30a',
+      'eu-230v-16a',
+      'us-120v-dr',
+    ]);
+    expect(BUILTIN_REFERENCE_PROFILES).toHaveLength(3);
+
+    const eu = getReferenceProfile('eu-230v-16a');
+    expect(eu?.grid.nominal_voltage_v).toBe(230);
+    expect(eu?.billing.currency).toBe('EUR');
+    expect(getProfilePowerSliderMinW(eu!)).toBe(1800);
+    expect(getProfileChaosDropTargetW(eu!)).toBe(2200);
+
+    const us = getReferenceProfile('us-120v-dr');
+    expect(us?.power_budget.breaker_hard_limit_w).toBe(4800);
+    expect(us?.power_budget.available_power_budget_w).toBe(3600);
+    expect(us?.power_budget.source).toBe('demand_response');
+    expect(getProfileChaosDropTargetW(us!)).toBe(2000);
   });
 
   it('parameterizes built-in manifests from any ReferenceProfile and registers custom SDK_MANIFEST nodes', () => {

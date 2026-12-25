@@ -15,6 +15,7 @@ const SCHEMA_FILES = [
 ];
 
 const PACK_LEGAL_FILES = ['LICENSE', 'NOTICE'];
+const DEFAULT_PROFILE_ID = 'jp-100v-30a';
 
 function syncProtocolBuildAssets() {
   const srcDir = path.join(REPO_ROOT, 'spec', 'v0.1');
@@ -30,25 +31,64 @@ function syncProtocolBuildAssets() {
   }
 }
 
-function syncApplianceSdkBuildAssets() {
-  const profileSrc = path.join(REPO_ROOT, 'profiles', 'jp-100v-30a', 'profile.json');
-  if (!fs.existsSync(profileSrc)) {
-    throw new Error(`Missing canonical profile file: ${profileSrc}`);
+function loadCanonicalProfiles() {
+  const profilesRoot = path.join(REPO_ROOT, 'profiles');
+  if (!fs.existsSync(profilesRoot)) {
+    throw new Error(`Missing canonical profiles directory: ${profilesRoot}`);
   }
-  const profileJson = JSON.parse(fs.readFileSync(profileSrc, 'utf8'));
+
+  const dirs = fs
+    .readdirSync(profilesRoot, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort((a, b) => {
+      if (a === DEFAULT_PROFILE_ID) return -1;
+      if (b === DEFAULT_PROFILE_ID) return 1;
+      return a.localeCompare(b);
+    });
+
+  const profiles = [];
+  for (const dirName of dirs) {
+    const profilePath = path.join(profilesRoot, dirName, 'profile.json');
+    if (!fs.existsSync(profilePath)) continue;
+    const parsed = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
+    profiles.push(parsed);
+  }
+
+  if (profiles.length === 0) {
+    throw new Error(`No profile.json files found under ${profilesRoot}`);
+  }
+  if (!profiles.some((p) => p.profile_id === DEFAULT_PROFILE_ID)) {
+    throw new Error(`Missing default canonical profile: ${DEFAULT_PROFILE_ID}`);
+  }
+
+  return profiles;
+}
+
+function syncApplianceSdkBuildAssets() {
+  const profiles = loadCanonicalProfiles();
+  const defaultProfile = profiles.find((p) => p.profile_id === DEFAULT_PROFILE_ID);
 
   const outDir = path.join(REPO_ROOT, 'packages', 'appliance-sdk', 'src', 'generated');
   fs.mkdirSync(outDir, { recursive: true });
-  const outPath = path.join(outDir, 'defaultProfile.ts');
 
+  // Clean up legacy single-profile generated file if present
+  const legacyPath = path.join(outDir, 'defaultProfile.ts');
+  if (fs.existsSync(legacyPath)) {
+    fs.unlinkSync(legacyPath);
+  }
+
+  const outPath = path.join(outDir, 'profiles.ts');
   const content = [
     '// SPDX-FileCopyrightText: 2026 The Atrium Authors',
     '// SPDX-License-Identifier: Apache-2.0',
     '',
-    '// AUTO-GENERATED from profiles/jp-100v-30a/profile.json — DO NOT EDIT MANUALLY.',
+    '// AUTO-GENERATED from profiles/*/profile.json — DO NOT EDIT MANUALLY.',
     "import type { ReferenceProfile } from '@atrium-protocol/protocol';",
     '',
-    `export const DEFAULT_REFERENCE_PROFILE: ReferenceProfile = ${JSON.stringify(profileJson, null, 2)} as const satisfies ReferenceProfile;`,
+    `export const BUILTIN_REFERENCE_PROFILES: readonly ReferenceProfile[] = ${JSON.stringify(profiles, null, 2)} as const satisfies readonly ReferenceProfile[];`,
+    '',
+    `export const DEFAULT_REFERENCE_PROFILE: ReferenceProfile = ${JSON.stringify(defaultProfile, null, 2)} as const satisfies ReferenceProfile;`,
     '',
   ].join('\n');
 

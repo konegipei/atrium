@@ -7,12 +7,14 @@ import type {
   InventoryItem,
   MealPlanItem,
   OutputLocale,
+  ReferenceProfile,
 } from '@atrium-protocol/protocol';
 
 export {
   ALL_BUILTIN_APPLIANCE_IDS,
   ALL_BUILTIN_MANIFESTS,
   ApplianceManifestRegistry,
+  BUILTIN_REFERENCE_PROFILES,
   DEFAULT_BREAKER_HARD_LIMIT_W,
   DEFAULT_REFERENCE_PROFILE,
   PHASE_A_APPLIANCE_IDS,
@@ -24,6 +26,10 @@ export {
   createPhaseAManifests,
   createPhaseBManifests,
   estimateModeCost,
+  getProfileChaosDropTargetW,
+  getProfilePowerSliderMinW,
+  getReferenceProfile,
+  listReferenceProfiles,
   validateAndNormalizeManifest,
 } from '@atrium-protocol/appliance-sdk';
 
@@ -372,16 +378,57 @@ function cloneMealPlan(items: readonly MealPlanItem[]): MealPlanItem[] {
   }));
 }
 
-export function createInitialHouseholdMcp(locale: OutputLocale = 'en'): HouseholdMcpState {
-  return {
-    budget: {
+function createBudgetDefaultsForProfile(
+  profile: ReferenceProfile
+): HouseholdMcpState['budget'] {
+  if (profile.billing.currency === 'JPY') {
+    return {
       monthlyLimit: 12000,
       currentSpent: 10950,
       dailyTarget: 150,
       todaySpent: 92,
       savingPriority: true,
-      currency: DEFAULT_REFERENCE_PROFILE.billing.currency,
-    },
+      currency: 'JPY',
+    };
+  }
+  if (profile.billing.currency === 'EUR') {
+    return {
+      monthlyLimit: 110,
+      currentSpent: 96,
+      dailyTarget: 4.5,
+      todaySpent: 3.1,
+      savingPriority: true,
+      currency: 'EUR',
+    };
+  }
+  if (profile.billing.currency === 'USD') {
+    return {
+      monthlyLimit: 120,
+      currentSpent: 104,
+      dailyTarget: 4.8,
+      todaySpent: 3.2,
+      savingPriority: true,
+      currency: 'USD',
+    };
+  }
+  const monthlyLimit = Math.max(10, Math.round(profile.billing.default_tariff_per_kwh * 380));
+  const dailyTarget = Number((monthlyLimit / 30).toFixed(2));
+  return {
+    monthlyLimit,
+    currentSpent: Number((monthlyLimit * 0.88).toFixed(2)),
+    dailyTarget,
+    todaySpent: Number((dailyTarget * 0.65).toFixed(2)),
+    savingPriority: true,
+    currency: profile.billing.currency,
+  };
+}
+
+export function createInitialHouseholdMcp(
+  locale: OutputLocale = 'en',
+  profile: ReferenceProfile = DEFAULT_REFERENCE_PROFILE
+): HouseholdMcpState {
+  return {
+    budget: createBudgetDefaultsForProfile(profile),
     schedule: {
       expectedReturnTime: '20:00',
       presenceStatus: 'out',

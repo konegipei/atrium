@@ -1,0 +1,25 @@
+{
+  "schema_version": "0.1",
+  "profile_id": "us-120v-dr",
+  "name": "North America Residential 120V / 40A Demand-Response Cap",
+  "description": "North American 120V / 60Hz residential demand-response testbed (4,800W breaker hard limit with an active 3,600W DR cap) demonstrating dynamic power budgeting below the hardware ceiling.",
+  "region": "US",
+  "locale": "en-US",
+  "grid": {
+    "nominal_voltage_v": 120,
+    "frequency_hz": "60",
+    "main_breaker_amperes": 40
+  },
+  "power_budget": {
+    "breaker_hard_limit_w": 4800,
+    "available_power_budget_w": 3600,
+    "caution_threshold_ratio": 0.85,
+    "source": "demand_response",
+    "slider_min_w": 1800,
+    "chaos_drop_target_w": 2000
+  },
+  "billing": {
+    "currency": "USD",
+    "default_tariff_per_kwh": 0.18
+  }
+}

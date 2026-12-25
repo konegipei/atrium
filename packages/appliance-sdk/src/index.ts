@@ -3,4 +3,5 @@
 
 export * from './applianceNode.js';
 export * from './m2mBus.js';
+export * from './profiles.js';
 export * from './manifests.js';

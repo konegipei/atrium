@@ -14,11 +14,18 @@ import {
   WashingMachine,
   Zap,
 } from 'lucide-react';
+import { getProfileChaosDropTargetW } from '../core';
 import { createTranslator } from '../i18n/useLocale';
 import { ChaosActionKind, useLivingStudioStore } from '../store/useLivingStudioStore';
 
+function formatKw(watts: number): string {
+  const kw = watts / 1000;
+  return Number.isInteger(kw * 10) ? `${kw.toFixed(1)}kW` : `${kw.toFixed(2)}kW`;
+}
+
 export const LeftConsole: React.FC = () => {
   const locale = useLivingStudioStore((s) => s.locale);
+  const profile = useLivingStudioStore((s) => s.snapshot.profile);
   const chatLog = useLivingStudioStore((s) => s.chatLog);
   const isThinking = useLivingStudioStore((s) => s.snapshot.isThinking);
   const sendOwnerMessage = useLivingStudioStore((s) => s.sendOwnerMessage);
@@ -26,6 +33,10 @@ export const LeftConsole: React.FC = () => {
 
   const [input, setInput] = useState('');
   const t = createTranslator(locale);
+  const chaosDropTargetW = getProfileChaosDropTargetW(profile);
+  const budgetDropLabel = `${t('left.chaos.budgetDropPrefix')} ${formatKw(
+    profile.power_budget.available_power_budget_w
+  )} → ${formatKw(chaosDropTargetW)}`;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +61,7 @@ export const LeftConsole: React.FC = () => {
   }> = [
     {
       kind: 'budget_drop_1800',
-      label: t('left.chaos.budgetDrop'),
+      label: budgetDropLabel,
       desc: t('left.chaos.budgetDropDesc'),
       icon: <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />,
       tone: 'amber',

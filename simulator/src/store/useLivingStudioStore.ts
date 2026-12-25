@@ -17,6 +17,8 @@ import {
   SimulationEngine,
   ThinkingLevel,
   createHybridOrchestrator,
+  getProfileChaosDropTargetW,
+  getReferenceProfile,
 } from '../core';
 import { Locale } from '../i18n/dict';
 import { detectInitialLocale } from '../i18n/useLocale';
@@ -94,6 +96,7 @@ interface LivingStudioStore {
 
   // Simulation public API wrappers (unidirectional flow)
   tickRealtime: (realDeltaMs: number) => void;
+  setReferenceProfile: (profileId: string) => void;
   setPowerBudget: (watts: number, source?: PowerBudgetSource) => void;
   dispatchManualMode: (id: ApplianceId, modeId: string) => void;
   sendOwnerMessage: (text: string) => Promise<void>;
@@ -244,6 +247,19 @@ export const useLivingStudioStore = create<LivingStudioStore>((set, get) => {
       engine.step(simDeltaSec);
     },
 
+    setReferenceProfile: (profileId) => {
+      const next = getReferenceProfile(profileId);
+      if (!next) return;
+      engine.setReferenceProfile(next);
+      set({
+        chatLog: [],
+        selectedApplianceId: null,
+        selectedPacketId: null,
+        obstacleDropMode: false,
+        fallbackNotice: null,
+      });
+    },
+
     setPowerBudget: (watts, source = 'demand_response') => {
       engine.setAvailablePowerBudget(watts, source);
     },
@@ -282,9 +298,11 @@ export const useLivingStudioStore = create<LivingStudioStore>((set, get) => {
 
     triggerChaos: (kind) => {
       switch (kind) {
-        case 'budget_drop_1800':
-          engine.setAvailablePowerBudget(1800, 'demand_response');
+        case 'budget_drop_1800': {
+          const dropTargetW = getProfileChaosDropTargetW(get().snapshot.profile);
+          engine.setAvailablePowerBudget(dropTargetW, 'demand_response');
           break;
+        }
         case 'rice_boiling_lock':
           engine.forceApplianceState('rice-cooker-01', {
             modeId: 'normal',

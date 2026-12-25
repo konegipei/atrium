@@ -144,7 +144,10 @@ export const PowerTimelinePanel: React.FC = () => {
               preserveAspectRatio="none"
               className="flex-1 h-[44px] bg-[var(--gantt-bg)] border border-[var(--border-subtle)] rounded-sm"
             >
-              {[1000, 2000, 3000].map((w) => (
+              {Array.from(
+                { length: Math.max(3, Math.floor(maxW / 1000)) },
+                (_, idx) => (idx + 1) * 1000
+              ).map((w) => (
                 <line
                   key={w}
                   x1="0"

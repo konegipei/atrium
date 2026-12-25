@@ -48,13 +48,18 @@ describe('@atrium-protocol/protocol (pure Node environment, zero runtime depende
     expect(nextCoreId('test')).not.toBe(nextCoreId('test'));
   });
 
-  it('validates canonical jp-100v-30a profile and rejects malformed profiles', () => {
-    const jpProfile = JSON.parse(
-      fs.readFileSync(path.join(REPO_ROOT, 'profiles/jp-100v-30a/profile.json'), 'utf8')
-    ) as Record<string, unknown>;
+  it('validates all canonical reference profiles and rejects malformed profiles', () => {
+    const profileIds = ['jp-100v-30a', 'eu-230v-16a', 'us-120v-dr'];
+    let jpProfile: Record<string, unknown> = {};
 
-    const ok = validateReferenceProfile(jpProfile);
-    expect(ok.ok).toBe(true);
+    for (const id of profileIds) {
+      const profile = JSON.parse(
+        fs.readFileSync(path.join(REPO_ROOT, `profiles/${id}/profile.json`), 'utf8')
+      ) as Record<string, unknown>;
+      if (id === 'jp-100v-30a') jpProfile = profile;
+      const ok = validateReferenceProfile(profile);
+      expect(ok.ok, `${id}: ${!ok.ok ? ok.errors.join(', ') : ''}`).toBe(true);
+    }
 
     const bad = validateReferenceProfile({
       ...jpProfile,

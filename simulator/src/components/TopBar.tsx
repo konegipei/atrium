@@ -12,7 +12,11 @@ import {
   RotateCcw,
   Zap,
 } from 'lucide-react';
-import { SimSpeedMultiplier } from '../core';
+import {
+  BUILTIN_REFERENCE_PROFILES,
+  SimSpeedMultiplier,
+  getProfilePowerSliderMinW,
+} from '../core';
 import { createTranslator } from '../i18n/useLocale';
 import { useLivingStudioStore } from '../store/useLivingStudioStore';
 
@@ -32,6 +36,7 @@ export const TopBar: React.FC = () => {
   const setSpeed = useLivingStudioStore((s) => s.setSpeed);
   const toggleLeftPane = useLivingStudioStore((s) => s.toggleLeftPane);
   const toggleRightPane = useLivingStudioStore((s) => s.toggleRightPane);
+  const setReferenceProfile = useLivingStudioStore((s) => s.setReferenceProfile);
   const setPowerBudget = useLivingStudioStore((s) => s.setPowerBudget);
   const requestLlmMode = useLivingStudioStore((s) => s.requestLlmMode);
   const setByokModalOpen = useLivingStudioStore((s) => s.setByokModalOpen);
@@ -39,6 +44,7 @@ export const TopBar: React.FC = () => {
 
   const t = createTranslator(locale);
   const { availablePowerBudgetW, breakerHardLimitW, cautionThresholdRatio } = snapshot.powerBudget;
+  const sliderMinW = getProfilePowerSliderMinW(snapshot.profile);
   const usageRatio = availablePowerBudgetW > 0 ? snapshot.totalPowerW / availablePowerBudgetW : 0;
   const powerColor =
     usageRatio >= 0.98
@@ -72,10 +78,22 @@ export const TopBar: React.FC = () => {
           <span className="text-sm font-bold tracking-tight text-[var(--ink-primary)] whitespace-nowrap">
             {t('app.title')}
           </span>
-          <span className="hidden xl:inline-block w-px h-3.5 bg-[var(--border-subtle)]" aria-hidden="true" />
-          <span className="hidden xl:inline-block font-mono text-[11px] font-medium text-[var(--ink-muted)]">
-            {t('app.profile')}
-          </span>
+          <span className="hidden sm:inline-block w-px h-3.5 bg-[var(--border-subtle)]" aria-hidden="true" />
+          <select
+            id="profile-select"
+            name="referenceProfile"
+            aria-label={t('topbar.profileSelect')}
+            title={snapshot.profile.name}
+            value={snapshot.profile.profile_id}
+            onChange={(e) => setReferenceProfile(e.target.value)}
+            className="hidden sm:inline-block font-mono text-[11px] font-semibold bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded px-1.5 py-0.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            {BUILTIN_REFERENCE_PROFILES.map((prof) => (
+              <option key={prof.profile_id} value={prof.profile_id}>
+                {prof.profile_id} ({prof.grid.nominal_voltage_v}V/{prof.grid.main_breaker_amperes}A · {prof.billing.currency})
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -127,9 +145,9 @@ export const TopBar: React.FC = () => {
             id="power-budget-slider"
             name="powerBudgetSlider"
             type="range"
-            min={1500}
+            min={sliderMinW}
             max={breakerHardLimitW}
-            step={100}
+            step={20}
             value={availablePowerBudgetW}
             onChange={(e) => setPowerBudget(Number(e.target.value), 'demand_response')}
             className="w-[88px] lg:w-[112px] accent-[var(--accent-teal)] cursor-pointer"
