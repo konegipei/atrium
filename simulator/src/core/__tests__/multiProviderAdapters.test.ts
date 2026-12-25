@@ -119,7 +119,7 @@ describe('Multi-provider Host AI adapters (OpenAI-compatible / Ollama / Anthropi
       () => ({
         providerId: 'openai-compatible',
         baseUrl: 'https://api.openai.com/v1',
-        model: 'gpt-4o-mini',
+        model: 'gpt-6-luna',
         apiKey: 'sk-memory-only-test',
       }),
       mockFetch
@@ -248,7 +248,7 @@ describe('Multi-provider Host AI adapters (OpenAI-compatible / Ollama / Anthropi
       () => ({
         providerId: 'ollama',
         baseUrl: 'http://localhost:11434/v1',
-        model: 'qwen2.5:7b',
+        model: 'qwen4:35b-a3b',
         apiKey: '',
         requiresApiKey: false,
       }),
@@ -279,7 +279,7 @@ describe('Multi-provider Host AI adapters (OpenAI-compatible / Ollama / Anthropi
       () => ({
         providerId: 'ollama',
         baseUrl: 'http://localhost:11434/v1',
-        model: 'qwen2.5:7b',
+        model: 'qwen4:35b-a3b',
         apiKey: '',
         requiresApiKey: false,
       }),
@@ -363,7 +363,7 @@ describe('Multi-provider Host AI adapters (OpenAI-compatible / Ollama / Anthropi
     const anthropicAdapter = new AnthropicProviderAdapter(
       () => ({
         apiKey: 'sk-ant-memory-test',
-        model: 'claude-sonnet-4-20250514',
+        model: 'claude-haiku-5-5',
       }),
       anthropicFetch
     );
@@ -407,7 +407,7 @@ describe('Multi-provider Host AI adapters (OpenAI-compatible / Ollama / Anthropi
       [429, 'RATE_LIMIT'],
     ] as const) {
       const failingAnthropic = new AnthropicProviderAdapter(
-        () => ({ apiKey: 'bad-key', model: 'claude-sonnet-4-20250514' }),
+        () => ({ apiKey: 'bad-key', model: 'claude-haiku-5-5' }),
         async () => makeJsonResponse({ error: { message: 'rejected' } }, status)
       );
       const hybrid = createHybridOrchestrator({
@@ -429,7 +429,7 @@ describe('Multi-provider Host AI adapters (OpenAI-compatible / Ollama / Anthropi
       () => ({
         provider: activeProvider,
         apiKey: activeProvider === 'ollama' ? '' : 'memory-only-key',
-        model: activeProvider === 'ollama' ? 'qwen2.5:7b' : 'claude-sonnet-4-20250514',
+        model: activeProvider === 'ollama' ? 'qwen4:35b-a3b' : 'claude-haiku-5-5',
         baseUrl:
           activeProvider === 'ollama'
             ? 'http://localhost:11434/v1'

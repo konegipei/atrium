@@ -140,7 +140,7 @@ export const HOST_AI_PROVIDER_PRESETS: Record<HostAiProviderId, HostAiProviderPr
     editableBaseUrl: true,
     supportsThinkingLevel: false,
     defaultBaseUrl: 'https://api.openai.com/v1',
-    defaultModel: 'gpt-4o-mini',
+    defaultModel: 'gpt-6-luna',
     keyPlaceholder: 'sk-…',
   },
   anthropic: {
@@ -150,7 +150,7 @@ export const HOST_AI_PROVIDER_PRESETS: Record<HostAiProviderId, HostAiProviderPr
     editableBaseUrl: true,
     supportsThinkingLevel: false,
     defaultBaseUrl: 'https://api.anthropic.com',
-    defaultModel: 'claude-sonnet-4-20250514',
+    defaultModel: 'claude-haiku-5-5',
     keyPlaceholder: 'sk-ant-…',
   },
   ollama: {
@@ -160,7 +160,7 @@ export const HOST_AI_PROVIDER_PRESETS: Record<HostAiProviderId, HostAiProviderPr
     editableBaseUrl: true,
     supportsThinkingLevel: false,
     defaultBaseUrl: 'http://localhost:11434/v1',
-    defaultModel: 'qwen2.5:7b',
+    defaultModel: 'qwen4:35b-a3b',
     keyPlaceholder: 'Optional for local server',
   },
 };
