@@ -9,5 +9,12 @@ export * from './robotBody';
 export * from './vacuumBody';
 export * from './m2mBus';
 export * from './localPlanner';
-export * from './geminiAgent';
+export * from './ai';
+export {
+  GeminiAgentError,
+  GeminiToolAgent,
+  classifyGeminiError,
+  type GeminiAgentConfig,
+  type GeminiAgentErrorCode,
+} from './geminiAgent';
 export * from './simulationEngine';

@@ -429,12 +429,15 @@ export interface System2TurnLog {
   thoughtsTokenCount?: number;
 }
 
+export type HostAiProviderId = 'gemini' | 'openai-compatible' | 'anthropic' | 'ollama';
+
 export interface System2Trace {
   id: string;
   trigger: string;
   simTimeSec: number;
   simTime: string;
-  engine: 'local' | 'gemini';
+  engine: 'local' | HostAiProviderId;
+  providerId?: HostAiProviderId;
   modelLabel?: string;
   summary: string;
   thoughtText: string;
@@ -443,6 +446,7 @@ export interface System2Trace {
   latencyMs: number;
   thoughtsTokenCount?: number;
   ownerReply: string | null;
+  fallbackFromLive?: boolean;
   fallbackFromGemini?: boolean;
   errorCode?: string;
   errorMessage?: string;

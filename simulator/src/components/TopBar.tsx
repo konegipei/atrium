@@ -29,6 +29,7 @@ export const TopBar: React.FC = () => {
   const leftPaneOpen = useLivingStudioStore((s) => s.leftPaneOpen);
   const rightPaneOpen = useLivingStudioStore((s) => s.rightPaneOpen);
   const llmMode = useLivingStudioStore((s) => s.llmMode);
+  const llmProvider = useLivingStudioStore((s) => s.llmProvider);
   const apiKeyMemory = useLivingStudioStore((s) => s.apiKeyMemory);
 
   const setLocale = useLivingStudioStore((s) => s.setLocale);
@@ -54,6 +55,7 @@ export const TopBar: React.FC = () => {
         : 'text-[var(--accent-teal)]';
 
   const hasKey = apiKeyMemory.trim().length > 0;
+  const isLiveReady = hasKey || llmProvider === 'ollama';
 
   return (
     <header className="h-[52px] shrink-0 w-full bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] px-3 flex items-center justify-between gap-2 overflow-x-auto m2m-scroll">
@@ -196,11 +198,17 @@ export const TopBar: React.FC = () => {
           type="button"
           onClick={() => setByokModalOpen(true)}
           aria-label={t('topbar.apiKey')}
-          title={hasKey ? t('topbar.apiKeyLoaded') : t('topbar.apiKey')}
+          title={
+            hasKey
+              ? `${t('topbar.apiKeyLoaded')} (${llmProvider})`
+              : llmProvider === 'ollama'
+                ? t('topbar.localLlmReady')
+                : t('topbar.apiKey')
+          }
           className="relative p-1.5 rounded hover:bg-[var(--bg-surface-alt)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
         >
           <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-          {hasKey && (
+          {isLiveReady && (
             <span
               aria-hidden="true"
               className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-[var(--accent-teal)]"

@@ -7,7 +7,8 @@ import {
   ApplianceManifest,
   DEFAULT_GEMINI_MODEL,
   EngineSnapshot,
-  GeminiToolAgent,
+  HOST_AI_PROVIDER_PRESETS,
+  HostAiProviderId,
   HouseholdMcpState,
   InventoryItem,
   LocalConstraintPlanner,
@@ -17,6 +18,7 @@ import {
   SimulationEngine,
   ThinkingLevel,
   createHybridOrchestrator,
+  createMultiProviderOrchestrator,
   getProfileChaosDropTargetW,
   getReferenceProfile,
 } from '../core';
@@ -43,6 +45,7 @@ export interface StudioChatEntry {
 }
 
 export interface FallbackNotice {
+  provider?: HostAiProviderId;
   code: string;
   message: string;
   simTime: string;
@@ -68,10 +71,12 @@ interface LivingStudioStore {
   obstacleDropMode: boolean;
   chatLog: StudioChatEntry[];
 
-  // BYOK memory-only LLM configuration (never persisted to localStorage)
+  // BYOK memory-only LLM configuration (never persisted to localStorage / sessionStorage / cookies)
   llmMode: 'local' | 'live';
+  llmProvider: HostAiProviderId;
   apiKeyMemory: string;
   geminiModel: string;
+  llmBaseUrl: string;
   thinkingLevel: ThinkingLevel;
   byokModalOpen: boolean;
   fallbackNotice: FallbackNotice | null;
@@ -115,8 +120,10 @@ interface LivingStudioStore {
   // BYOK actions
   requestLlmMode: (mode: 'local' | 'live') => void;
   saveByokConfig: (cfg: {
+    provider: HostAiProviderId;
     apiKey: string;
     model: string;
+    baseUrl: string;
     thinkingLevel: ThinkingLevel;
     enableLive: boolean;
   }) => void;
@@ -130,11 +137,15 @@ const localPlanner = new LocalConstraintPlanner();
 let storeGetter: (() => LivingStudioStore) | null = null;
 let storeSetter: ((partial: Partial<LivingStudioStore>) => void) | null = null;
 
-const geminiAgent = new GeminiToolAgent(() => {
+const liveOrchestrator = createMultiProviderOrchestrator(() => {
   const s = storeGetter?.();
+  const provider = s?.llmProvider ?? 'gemini';
+  const preset = HOST_AI_PROVIDER_PRESETS[provider];
   return {
+    provider,
     apiKey: s?.apiKeyMemory ?? '',
-    model: s?.geminiModel ?? DEFAULT_GEMINI_MODEL,
+    model: s?.geminiModel || preset.defaultModel,
+    baseUrl: s?.llmBaseUrl || preset.defaultBaseUrl,
     thinkingLevel: s?.thinkingLevel ?? 'low',
     maxSteps: 6,
   };
@@ -142,16 +153,19 @@ const geminiAgent = new GeminiToolAgent(() => {
 
 const hybridOrchestrator = createHybridOrchestrator({
   localPlanner,
-  geminiAgent,
+  liveOrchestrator,
   isLiveEnabled: () => {
     const s = storeGetter?.();
-    return Boolean(s && s.llmMode === 'live' && s.apiKeyMemory.trim().length > 0);
+    if (!s || s.llmMode !== 'live') return false;
+    const preset = HOST_AI_PROVIDER_PRESETS[s.llmProvider];
+    return !preset.requiresApiKey || s.apiKeyMemory.trim().length > 0;
   },
   onFallback: (err) => {
     const s = storeGetter?.();
     storeSetter?.({
       llmMode: 'local',
       fallbackNotice: {
+        provider: err.providerId ?? s?.llmProvider,
         code: err.code,
         message: err.message,
         simTime: s?.snapshot.simTime ?? '00:00',
@@ -194,8 +208,10 @@ export const useLivingStudioStore = create<LivingStudioStore>((set, get) => {
     chatLog: [],
 
     llmMode: 'local',
+    llmProvider: 'gemini',
     apiKeyMemory: '',
     geminiModel: DEFAULT_GEMINI_MODEL,
+    llmBaseUrl: '',
     thinkingLevel: 'low',
     byokModalOpen: false,
     fallbackNotice: null,
@@ -284,12 +300,13 @@ export const useLivingStudioStore = create<LivingStudioStore>((set, get) => {
           ],
         }));
       }
-      if (trace.fallbackFromGemini && trace.errorCode) {
+      if ((trace.fallbackFromLive || trace.fallbackFromGemini) && trace.errorCode) {
         set({
           llmMode: 'local',
           fallbackNotice: {
+            provider: get().llmProvider,
             code: trace.errorCode,
-            message: trace.errorMessage ?? 'Gemini API fallback triggered',
+            message: trace.errorMessage ?? 'Host AI fallback triggered',
             simTime: trace.simTime,
           },
         });
@@ -395,7 +412,9 @@ export const useLivingStudioStore = create<LivingStudioStore>((set, get) => {
         set({ llmMode: 'local' });
         return;
       }
-      if (!get().apiKeyMemory.trim()) {
+      const state = get();
+      const preset = HOST_AI_PROVIDER_PRESETS[state.llmProvider];
+      if (preset.requiresApiKey && !state.apiKeyMemory.trim()) {
         set({ byokModalOpen: true });
         return;
       }
@@ -403,21 +422,28 @@ export const useLivingStudioStore = create<LivingStudioStore>((set, get) => {
     },
 
     saveByokConfig: (cfg) => {
+      const preset = HOST_AI_PROVIDER_PRESETS[cfg.provider];
       const trimmedKey = cfg.apiKey.trim();
+      const trimmedBaseUrl = cfg.baseUrl.trim() || preset.defaultBaseUrl;
+      const trimmedModel = cfg.model.trim() || preset.defaultModel;
+      const canEnableLive = cfg.enableLive && (!preset.requiresApiKey || trimmedKey.length > 0);
       set({
+        llmProvider: cfg.provider,
         apiKeyMemory: trimmedKey,
-        geminiModel: cfg.model.trim() || DEFAULT_GEMINI_MODEL,
+        geminiModel: trimmedModel,
+        llmBaseUrl: trimmedBaseUrl,
         thinkingLevel: cfg.thinkingLevel,
-        llmMode: cfg.enableLive && trimmedKey ? 'live' : 'local',
+        llmMode: canEnableLive ? 'live' : 'local',
         byokModalOpen: false,
         fallbackNotice: null,
       });
     },
 
     clearByokKey: () => {
+      const preset = HOST_AI_PROVIDER_PRESETS[get().llmProvider];
       set({
         apiKeyMemory: '',
-        llmMode: 'local',
+        llmMode: preset.requiresApiKey ? 'local' : get().llmMode,
         fallbackNotice: null,
       });
     },

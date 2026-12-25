@@ -2,18 +2,40 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Eye, EyeOff, KeyRound, ShieldCheck, X } from 'lucide-react';
-import { GEMINI_MODEL_PRESETS, ThinkingLevel } from '../core';
+import { Eye, EyeOff, Info, KeyRound, ShieldCheck, X } from 'lucide-react';
+import {
+  GEMINI_MODEL_PRESETS,
+  HOST_AI_PROVIDER_PRESETS,
+  HostAiProviderId,
+  ThinkingLevel,
+} from '../core';
+import { TranslationKey } from '../i18n/dict';
 import { createTranslator } from '../i18n/useLocale';
 import { useLivingStudioStore } from '../store/useLivingStudioStore';
 
 const THINKING_OPTIONS: ThinkingLevel[] = ['minimal', 'low', 'medium', 'high'];
 
+const PROVIDER_ORDER: readonly HostAiProviderId[] = [
+  'gemini',
+  'openai-compatible',
+  'anthropic',
+  'ollama',
+];
+
+const PROVIDER_LABEL_KEYS: Record<HostAiProviderId, TranslationKey> = {
+  gemini: 'byok.provider.gemini',
+  'openai-compatible': 'byok.provider.openai',
+  anthropic: 'byok.provider.anthropic',
+  ollama: 'byok.provider.ollama',
+};
+
 export const ByokModal: React.FC = () => {
   const open = useLivingStudioStore((s) => s.byokModalOpen);
   const locale = useLivingStudioStore((s) => s.locale);
+  const llmProvider = useLivingStudioStore((s) => s.llmProvider);
   const apiKeyMemory = useLivingStudioStore((s) => s.apiKeyMemory);
   const geminiModel = useLivingStudioStore((s) => s.geminiModel);
+  const llmBaseUrl = useLivingStudioStore((s) => s.llmBaseUrl);
   const thinkingLevel = useLivingStudioStore((s) => s.thinkingLevel);
 
   const saveByokConfig = useLivingStudioStore((s) => s.saveByokConfig);
@@ -21,13 +43,17 @@ export const ByokModal: React.FC = () => {
   const setByokModalOpen = useLivingStudioStore((s) => s.setByokModalOpen);
   const requestLlmMode = useLivingStudioStore((s) => s.requestLlmMode);
 
+  const [draftProvider, setDraftProvider] = useState<HostAiProviderId>(llmProvider);
   const [draftKey, setDraftKey] = useState(apiKeyMemory);
   const [draftModel, setDraftModel] = useState(geminiModel);
+  const [draftBaseUrl, setDraftBaseUrl] = useState(llmBaseUrl);
   const [draftThinking, setDraftThinking] = useState<ThinkingLevel>(thinkingLevel);
   const [showKey, setShowKey] = useState(false);
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
+  const providerSelectId = useId();
+  const baseUrlInputId = useId();
   const keyInputId = useId();
   const modelId = useId();
   const thinkingId = useId();
@@ -35,11 +61,14 @@ export const ByokModal: React.FC = () => {
 
   useEffect(() => {
     if (open) {
+      const preset = HOST_AI_PROVIDER_PRESETS[llmProvider];
+      setDraftProvider(llmProvider);
       setDraftKey(apiKeyMemory);
-      setDraftModel(geminiModel);
+      setDraftModel(geminiModel || preset.defaultModel);
+      setDraftBaseUrl(llmBaseUrl || preset.defaultBaseUrl);
       setDraftThinking(thinkingLevel);
     }
-  }, [open, apiKeyMemory, geminiModel, thinkingLevel]);
+  }, [open, llmProvider, apiKeyMemory, geminiModel, llmBaseUrl, thinkingLevel]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -51,9 +80,22 @@ export const ByokModal: React.FC = () => {
     }
   }, [open]);
 
+  const handleProviderChange = (nextProvider: HostAiProviderId) => {
+    const nextPreset = HOST_AI_PROVIDER_PRESETS[nextProvider];
+    setDraftProvider(nextProvider);
+    setDraftModel(nextPreset.defaultModel);
+    setDraftBaseUrl(nextPreset.defaultBaseUrl);
+  };
+
   const handleClose = () => {
     setByokModalOpen(false);
   };
+
+  const activePreset = HOST_AI_PROVIDER_PRESETS[draftProvider];
+  const canSaveLive =
+    draftModel.trim().length > 0 &&
+    (!activePreset.requiresApiKey || draftKey.trim().length > 0) &&
+    (!activePreset.editableBaseUrl || draftBaseUrl.trim().length > 0);
 
   return (
     <dialog
@@ -95,10 +137,12 @@ export const ByokModal: React.FC = () => {
           onSubmit={(e) => {
             e.preventDefault();
             saveByokConfig({
+              provider: draftProvider,
               apiKey: draftKey,
               model: draftModel,
+              baseUrl: draftBaseUrl,
               thinkingLevel: draftThinking,
-              enableLive: Boolean(draftKey.trim()),
+              enableLive: canSaveLive,
             });
           }}
           className="p-4 space-y-3.5 text-xs"
@@ -112,10 +156,63 @@ export const ByokModal: React.FC = () => {
             </div>
           </div>
 
-          {/* Key Input */}
+          {/* Provider Selector */}
+          <div className="space-y-1">
+            <label htmlFor={providerSelectId} className="block font-semibold text-[var(--ink-primary)]">
+              {t('byok.providerLabel')}
+            </label>
+            <select
+              id={providerSelectId}
+              value={draftProvider}
+              onChange={(e) => handleProviderChange(e.target.value as HostAiProviderId)}
+              className="w-full px-2.5 py-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--ink-primary)] cursor-pointer"
+            >
+              {PROVIDER_ORDER.map((pid) => (
+                <option key={pid} value={pid}>
+                  {t(PROVIDER_LABEL_KEYS[pid])}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Provider-specific guidance (Ollama CORS / Anthropic direct browser header) */}
+          {draftProvider === 'ollama' && (
+            <div className="flex items-start gap-2 p-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[11px] leading-snug text-[var(--ink-secondary)]">
+              <Info className="w-3.5 h-3.5 text-[var(--accent-teal)] shrink-0 mt-0.5" aria-hidden="true" />
+              <p>{t('byok.ollamaNoKeyNotice')}</p>
+            </div>
+          )}
+
+          {draftProvider === 'anthropic' && (
+            <div className="flex items-start gap-2 p-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[11px] leading-snug text-[var(--ink-secondary)]">
+              <Info className="w-3.5 h-3.5 text-[var(--status-amber)] shrink-0 mt-0.5" aria-hidden="true" />
+              <p>{t('byok.anthropicCorsNotice')}</p>
+            </div>
+          )}
+
+          {/* Base URL (for OpenAI-compatible, Anthropic, Ollama) */}
+          {activePreset.editableBaseUrl && (
+            <div className="space-y-1">
+              <label htmlFor={baseUrlInputId} className="block font-semibold text-[var(--ink-primary)]">
+                {t('byok.baseUrlLabel')}
+              </label>
+              <input
+                id={baseUrlInputId}
+                type="url"
+                autoComplete="off"
+                spellCheck={false}
+                value={draftBaseUrl}
+                onChange={(e) => setDraftBaseUrl(e.target.value)}
+                placeholder={activePreset.defaultBaseUrl || t('byok.baseUrlPlaceholder')}
+                className="w-full px-2.5 py-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] font-mono text-[11px] text-[var(--ink-primary)]"
+              />
+            </div>
+          )}
+
+          {/* API Key Input (optional for Local LLM Ollama) */}
           <div className="space-y-1">
             <label htmlFor={keyInputId} className="block font-semibold text-[var(--ink-primary)]">
-              {t('byok.keyLabel')}
+              {activePreset.requiresApiKey ? t('byok.keyLabel') : t('byok.keyOptionalLabel')}
             </label>
             <div className="flex items-center gap-1.5">
               <input
@@ -125,7 +222,7 @@ export const ByokModal: React.FC = () => {
                 spellCheck={false}
                 value={draftKey}
                 onChange={(e) => setDraftKey(e.target.value)}
-                placeholder={t('byok.keyPlaceholder')}
+                placeholder={activePreset.keyPlaceholder}
                 className="flex-1 min-w-0 px-2.5 py-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] font-mono text-xs text-[var(--ink-primary)]"
               />
               <button
@@ -143,44 +240,50 @@ export const ByokModal: React.FC = () => {
             </div>
           </div>
 
-          {/* Model & Thinking */}
-          <div className="grid grid-cols-2 gap-2.5">
+          {/* Model & Optional Thinking Level */}
+          <div className={activePreset.supportsThinkingLevel ? 'grid grid-cols-2 gap-2.5' : 'space-y-1'}>
             <div className="space-y-1">
               <label htmlFor={modelId} className="block font-semibold text-[var(--ink-primary)]">
                 {t('byok.modelLabel')}
               </label>
               <input
                 id={modelId}
-                list="gemini-model-presets"
+                list={draftProvider === 'gemini' ? 'gemini-model-presets' : undefined}
                 value={draftModel}
                 onChange={(e) => setDraftModel(e.target.value)}
+                placeholder={activePreset.defaultModel}
                 className="w-full px-2 py-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] font-mono text-[11px]"
               />
-              <datalist id="gemini-model-presets">
-                {Array.from(
-                  new Set([...GEMINI_MODEL_PRESETS, draftModel.trim()].filter(Boolean))
-                ).map((m) => (
-                  <option key={m} value={m} />
-                ))}
-              </datalist>
+              {draftProvider === 'gemini' && (
+                <datalist id="gemini-model-presets">
+                  {Array.from(
+                    new Set([...GEMINI_MODEL_PRESETS, draftModel.trim()].filter(Boolean))
+                  ).map((m) => (
+                    <option key={m} value={m} />
+                  ))}
+                </datalist>
+              )}
             </div>
-            <div className="space-y-1">
-              <label htmlFor={thinkingId} className="block font-semibold text-[var(--ink-primary)]">
-                {t('byok.thinkingLabel')}
-              </label>
-              <select
-                id={thinkingId}
-                value={draftThinking}
-                onChange={(e) => setDraftThinking(e.target.value as ThinkingLevel)}
-                className="w-full px-2 py-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] font-mono text-[11px]"
-              >
-                {THINKING_OPTIONS.map((lv) => (
-                  <option key={lv} value={lv}>
-                    {lv}
-                  </option>
-                ))}
-              </select>
-            </div>
+
+            {activePreset.supportsThinkingLevel && (
+              <div className="space-y-1">
+                <label htmlFor={thinkingId} className="block font-semibold text-[var(--ink-primary)]">
+                  {t('byok.thinkingLabel')}
+                </label>
+                <select
+                  id={thinkingId}
+                  value={draftThinking}
+                  onChange={(e) => setDraftThinking(e.target.value as ThinkingLevel)}
+                  className="w-full px-2 py-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] font-mono text-[11px]"
+                >
+                  {THINKING_OPTIONS.map((lv) => (
+                    <option key={lv} value={lv}>
+                      {lv}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Actions */}
@@ -209,7 +312,7 @@ export const ByokModal: React.FC = () => {
               </button>
               <button
                 type="submit"
-                disabled={!draftKey.trim()}
+                disabled={!canSaveLive}
                 className="px-3 py-1.5 rounded bg-[var(--accent-teal)] hover:bg-[var(--accent-teal-hover)] disabled:opacity-40 text-[var(--iso-badge-text)] text-[11px] font-semibold cursor-pointer disabled:cursor-not-allowed"
               >
                 {t('byok.saveLive')}

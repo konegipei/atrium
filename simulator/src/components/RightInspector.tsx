@@ -278,7 +278,8 @@ export const RightInspector: React.FC = () => {
             <div className="flex items-center gap-1 font-semibold text-[var(--status-amber)]">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>
-                {t('right.fallbackTitle')} ({fallbackNotice.code})
+                {t('right.fallbackTitle')} ({fallbackNotice.provider ? `${fallbackNotice.provider} · ` : ''}
+                {fallbackNotice.code})
               </span>
             </div>
             <button
@@ -334,19 +335,21 @@ export const RightInspector: React.FC = () => {
                       <span
                         aria-hidden="true"
                         className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          latestTrace.engine === 'gemini'
+                          latestTrace.engine !== 'local'
                             ? 'bg-[var(--accent-teal)]'
                             : 'bg-[var(--status-indigo)]'
                         }`}
                       />
                       <span
                         className={`font-semibold ${
-                          latestTrace.engine === 'gemini'
+                          latestTrace.engine !== 'local'
                             ? 'text-[var(--accent-teal)]'
                             : 'text-[var(--status-indigo)]'
                         }`}
                       >
-                        {latestTrace.engine === 'gemini' ? 'LIVE' : 'LOCAL'}
+                        {latestTrace.engine !== 'local'
+                          ? `LIVE · ${latestTrace.providerId ?? latestTrace.engine}`
+                          : 'LOCAL'}
                       </span>
                       <span className="text-[var(--ink-muted)]">
                         · {latestTrace.latencyMs}
