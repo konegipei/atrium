@@ -133,7 +133,7 @@ Every appliance node declares its `identity.category` in `SDK_MANIFEST`. Core v0
 - `hybrid_bath_water_heater`
 - `smart_oled_tv`
 - `multi_room_led_lighting`
-- **`robot_charging_dock`** *(Spec-defined in v0.1; simulator implementation planned in Phase 2)*
+- **`robot_charging_dock`**
 
 ### `robot_charging_dock` Specification (`butler-dock-01`)
 Modern domestic robots use high-power fast charging or foot-integrated wireless inductive pads in the **1–2 kW** class. Under tight residential budgets, the robot's own dock is a first-class **deferrable, throttleable power load**:
@@ -145,7 +145,7 @@ Modern domestic robots use high-power fast charging or foot-integrated wireless 
 
 ## 6. Protocol Packet Primitives
 
-All messages use JSON payloads tagged with `protocol` and `packet_type`:
+All messages use JSON envelopes validated against [packet.schema.json](./packet.schema.json) and tagged with `protocol` and `packet_type`:
 
 | `packet_type` | Direction | Responsibility |
 | :--- | :--- | :--- |
@@ -178,6 +178,9 @@ Inventory entries exposed via refrigerator telemetry or household MCP servers re
 
 ## 8. Reference Profiles
 
-Regional electrical characteristics, currencies, and default power ceilings are **never hardcoded** into the protocol core. Instead, they are packaged as pluggable **Reference Profiles** under `profiles/`.
+Regional electrical characteristics, currencies, and default power ceilings are **never hardcoded** into the protocol core. Instead, they are packaged as pluggable **Reference Profiles** under `profiles/` and validated against [profile.schema.json](./profile.schema.json).
 
-The first reference profile is [`profiles/jp-100v-30a/profile.json`](../../profiles/jp-100v-30a/profile.json) — a high-density, low-breaker residential testbed (`100V / 30A = 3,000W`) that reliably triggers power contention and demonstrates the necessity of `FAST_GATE_REFLEX` and pre-emptive arbitration.
+Included reference profiles:
+- [`profiles/jp-100v-30a/profile.json`](../../profiles/jp-100v-30a/profile.json) — Default high-density, low-breaker residential testbed (`100V / 30A = 3,000W`, `static_contract`, `JPY`) that reliably exercises `FAST_GATE_REFLEX` and pre-emptive arbitration.
+- [`profiles/eu-230v-16a/profile.json`](../../profiles/eu-230v-16a/profile.json) — European single-phase residential circuit (`230V / 16A = 3,680W`, `static_contract`, `EUR`).
+- [`profiles/us-120v-dr/profile.json`](../../profiles/us-120v-dr/profile.json) — North American demand-response testbed (`120V / 40A`, `4,800W` hard breaker limit with a `3,600W` active `demand_response` cap, `USD`).

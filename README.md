@@ -13,7 +13,7 @@
 
 **An open protocol designed to let one home AI robot (System 2) coordinate rule-based appliances (System 1) across manufacturers without confirmation dialogs.**
 
-> Protocol specifications, schemas, reference profiles, and roadmap are in English. The **Atrium Living Studio** simulator supports `JA | EN`, 11 appliances, custom device definitions (`SDK_MANIFEST`), a topology view, and dynamic power budgeting. *(v0.1 is a simulator-verified draft; real-world hardware and Matter validation are planned for Phase 4.)*
+> Protocol specifications, schemas, reference profiles, and roadmap are in English. The **Atrium Living Studio** simulator supports `JA | EN`, 11 appliances, switchable regional profiles (`jp-100v-30a`, `eu-230v-16a`, `us-120v-dr`), custom device definitions (`SDK_MANIFEST`), a topology view, and dynamic power budgeting. *(v0.1/v0.2 are simulator-verified; real-world hardware and Matter validation are planned for Phase 4.)*
 
 ---
 
@@ -62,7 +62,7 @@ flowchart TB
 
     subgraph Coord["Atrium Coordination Layer (Apache 2.0)"]
         direction LR
-        Profile["<b>Reference Profile</b><br/>profiles/jp-100v-30a"]
+        Profile["<b>Reference Profiles</b><br/>profiles/jp-100v-30a, eu-230v-16a, us-120v-dr"]
         Primitives["<b>Message Primitives</b><br/>MANIFEST / STATE / COMMAND<br/>RESPONSE / FAST_GATE_REFLEX"]
         Profile -.->|"Constraints &amp; defaults"| Primitives
     end
@@ -98,34 +98,71 @@ flowchart TB
 
 ## Quick Start (Zero API Key Required)
 
-**Atrium Living Studio** includes a UI-independent core (`simulator/src/core/`) and a local rule-based planner, so it runs without an API key.
+The repository is organized as an npm workspaces monorepo (`packages/protocol`, `packages/appliance-sdk`, and `simulator/`). **Atrium Living Studio** includes a local rule-based planner, so it runs without an API key.
 
 ```bash
 git clone https://github.com/konegipei/atrium.git
-cd atrium/simulator
+cd atrium
 npm install
 npm run dev
 ```
 
-Run tests and build (from `atrium/simulator`):
+Run license checks, build, and tests from the repository root:
 
 ```bash
-npm test
+npm run check:licenses
 npm run build
+npm test
 ```
 
-### Optional: Live LLM Mode (BYOK, Browser Memory Only)
+### Optional: Live LLM Mode (BYOK, Multi-Provider, Browser Memory Only)
 
-To run System 2 with a real LLM, enter your own Gemini API key in the **bring your own key (BYOK)** modal (uses `@google/genai` function calling with `thoughtSignature` preservation and a configurable model ID).
-- Keys are kept in **browser memory only** (React/Zustand state) — never persisted to `localStorage`, cookies, or a backend.
-- On invalid keys (`AUTH_ERROR`), empty keys (`API_KEY_MISSING`), or rate limits (`RATE_LIMIT`), the simulator falls back to `LOCAL` mode with a notice.
-- **Security Warning**: Do **not** set `VITE_GEMINI_API_KEY` for public or static builds (GitHub Pages, Cloudflare Workers/Pages, Netlify, Vercel, etc.); Vite inlines `VITE_*` values into client-side JavaScript.
+To run System 2 with a real LLM, open the **bring your own key (BYOK)** modal in Living Studio and choose a provider with a configurable model ID:
+- **Google Gemini** (via `@google/genai` function calling with `thoughtSignature` preservation and configurable thinking level)
+- **OpenAI-Compatible Endpoints** (standard `fetch` against `/chat/completions`, suitable for cloud or self-hosted endpoints)
+- **Anthropic Messages API** (standard `fetch` with direct-browser-access header support)
+- **Local LLM (Ollama)** (runs without an API key against `http://localhost:11434/v1` when CORS is enabled via `OLLAMA_ORIGINS`)
+
+Security and fallback invariants:
+- API keys are kept in **browser memory only** (React/Zustand state) — never persisted to `localStorage`, `sessionStorage`, cookies, or any Atrium server.
+- On missing/invalid keys (`API_KEY_MISSING` / `AUTH_ERROR`), rate limits (`RATE_LIMIT`), or CORS/network errors (`CORS_ERROR` / `NETWORK_ERROR`), the simulator falls back to `LOCAL` mode with a notice.
+- **Security Warning**: Do **not** set `VITE_*` secret environment variables for public or static builds (GitHub Pages, Cloudflare Workers/Pages, Netlify, Vercel, etc.); Vite inlines `VITE_*` values into client-side JavaScript.
+
+---
+
+## Standalone Workspace Packages (v0.2, Prepared for npm)
+
+The deterministic System 1 core is extracted into two standalone workspace packages with zero UI, DOM, browser, or LLM SDK dependencies:
+
+- [`packages/protocol`](./packages/protocol) (`@atrium-protocol/protocol`): zero runtime dependencies; exports wire types, constants, runtime validators (`validateAndNormalizeManifest`, `validateReferenceProfile`, `validateM2MPacket`), and canonical v0.1 JSON Schemas synced from `spec/v0.1/` at build time.
+- [`packages/appliance-sdk`](./packages/appliance-sdk) (`@atrium-protocol/appliance-sdk`): depends only on `@atrium-protocol/protocol`; exports `ApplianceNode`, `M2MBus`, `ApplianceManifestRegistry`, profile helpers, and `createBuiltinManifests(profile)`.
+
+> **Publication Note:** These packages are prepared for public npm publication (`npm pack --dry-run` verified) and are currently consumed via npm workspaces in this repository. Public npm registry publishing will follow after final scope availability confirmation.
+
+Example usage inside this workspace (Node.js ESM, no browser required):
+
+```ts
+import {
+  ApplianceNode,
+  M2MBus,
+  createBuiltinManifests,
+  createDefaultPowerBudget,
+  getReferenceProfile,
+} from '@atrium-protocol/appliance-sdk';
+
+const profile = getReferenceProfile('eu-230v-16a');
+const manifests = createBuiltinManifests(profile);
+const bus = new M2MBus(
+  [new ApplianceNode(manifests['ac-01']), new ApplianceNode(manifests['oven-01'])],
+  createDefaultPowerBudget(profile)
+);
+```
 
 ---
 
 ## What You Can Test in Living Studio
 
-1. **Dynamic Power Budget (`1,500W–3,000W`)**: Lowering the power ceiling mid-run automatically pauses or throttles lower-priority appliances (`BUDGET_DROP_CURTAILMENT`) while protecting cycles that must not be interrupted.
+1. **Dynamic Power Budget & Regional Profiles**: Switch live between `jp-100v-30a` (3,000W / JPY), `eu-230v-16a` (3,680W / EUR), and `us-120v-dr` (4,800W hard / 3,600W DR / USD). Lowering the power ceiling mid-run automatically pauses or throttles lower-priority appliances (`BUDGET_DROP_CURTAILMENT`) while protecting cycles that must not be interrupted.
 2. **Physical Prep Before Start**: Appliances that need loading first decline a start request (`NACK: PREP_REQUIRED`) until the robot finishes loading them and reports completion (`ROBOT_PREP_COMPLETED`).
 3. **Schedule Changes Mid-Cycle**: Canceling dinner while a rice cooker is boiling or steaming is safely refused (`NACK: PHYSICAL_LOCK`); the planner registers a completion watch (`COOKING_COMPLETED`) instead.
 4. **Obstacle Sharing & Cleanup**: Dropping an obstacle on the floor lets the robot vacuum share its location, detour around it, and revisit the area after the home robot clears it (stigmergy: `OBSTACLE_FOUND` → `RESUMING_UNCLEANED_AREA`).
@@ -135,9 +172,11 @@ To run System 2 with a real LLM, enter your own Gemini API key in the **bring yo
 
 ## Global Protocol, Pluggable Reference Profiles
 
-Regional electrical constraints, currencies, and default power budgets are decoupled from the protocol core.
+Regional electrical constraints, currencies, and default power budgets are decoupled from the protocol core and validated against [`spec/v0.1/profile.schema.json`](./spec/v0.1/profile.schema.json).
 
-- Default profile: [`profiles/jp-100v-30a/profile.json`](./profiles/jp-100v-30a/profile.json) (`100V / 30A = 3,000W`), a tight breaker limit used to test automatic power holds and throttling (`FAST_GATE_REFLEX`).
+- [`profiles/jp-100v-30a/profile.json`](./profiles/jp-100v-30a/profile.json) *(default)*: `100V / 30A = 3,000W` (`static_contract`, `JPY`) — tight breaker ceiling for testing automatic power holds and throttling (`FAST_GATE_REFLEX`).
+- [`profiles/eu-230v-16a/profile.json`](./profiles/eu-230v-16a/profile.json): `230V / 16A = 3,680W` (`static_contract`, `EUR`) — European single-phase residential circuit.
+- [`profiles/us-120v-dr/profile.json`](./profiles/us-120v-dr/profile.json): `120V / 40A` (`4,800W` hard limit with a `3,600W` active `demand_response` cap, `USD`) — demonstrates dynamic budgeting below the hardware breaker ceiling.
 - The available power limit (`available_power_budget_w`) is modeled to adjust dynamically within the breaker ceiling (`breaker_hard_limit_w`), designed to accommodate solar PV, home batteries, dynamic electricity rates, and utility curtailment signals.
 
 ---
@@ -160,19 +199,22 @@ Regional electrical constraints, currencies, and default power budgets are decou
 ## Repository Map
 
 - [`spec/v0.1/protocol.md`](./spec/v0.1/protocol.md) — v0.1 protocol specification
-- [`spec/v0.1/manifest.schema.json`](./spec/v0.1/manifest.schema.json) — JSON Schema (Draft 2020-12) for appliance capability manifests (`SDK_MANIFEST`)
-- [`profiles/jp-100v-30a/profile.json`](./profiles/jp-100v-30a/profile.json) — Default reference profile (3,000W)
-- [`simulator/`](./simulator) — Web reference simulator
+- [`spec/v0.1/manifest.schema.json`](./spec/v0.1/manifest.schema.json), [`packet.schema.json`](./spec/v0.1/packet.schema.json), [`profile.schema.json`](./spec/v0.1/profile.schema.json) — JSON Schemas (Draft 2020-12)
+- [`packages/protocol/`](./packages/protocol) — Zero-dependency wire types, validators, and synced JSON Schemas
+- [`packages/appliance-sdk/`](./packages/appliance-sdk) — UI-free System 1 `ApplianceNode`, `M2MBus`, and profile-aware manifests
+- [`profiles/`](./profiles) — Canonical regional reference profiles (`jp-100v-30a`, `eu-230v-16a`, `us-120v-dr`)
+- [`simulator/`](./simulator) — Atrium Living Studio Web reference simulator & multi-provider Host AI adapters
 - [`docs/roadmap.md`](./docs/roadmap.md) — Phase 1–4 roadmap and exit criteria
+- [`CONTRIBUTING.md`](./CONTRIBUTING.md) & [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) — Contribution guidelines and community standards
 
 ---
 
 ## Roadmap Summary
 
-- **Phase 1 (v0.1)**: Protocol spec, JSON Schema, `jp-100v-30a` profile, CI, and **Atrium Living Studio** reference simulator.
-- **Phase 2 (v0.2)**: Standalone `packages/appliance-sdk` and `packages/protocol` packages, additional regional profiles, multi-provider host AI adapters, and expanded governance/schemas.
-- **Phase 3 (v0.3)**: Conformance test suite, multi-provider benchmarks, standard MCP server, and embedded SDK ports.
-- **Phase 4 (v1.0)**: Matter Compatibility Proxy, native SDK hardware prototypes, and physical robot safety-interlock validation.
+- **Phase 1 (v0.1 — Complete)**: Protocol spec, manifest JSON Schema, `jp-100v-30a` profile, CI, and **Atrium Living Studio** reference simulator.
+- **Phase 2 (v0.2 — Implemented in Workspace, Prepared for npm Publish)**: Standalone `packages/protocol` and `packages/appliance-sdk`, EU/US reference profiles, multi-provider Host AI adapters, packet/profile JSON Schemas, and repository governance.
+- **Phase 3 (v0.3 — Planned)**: Conformance test suite, multi-provider benchmarks, standard MCP server, and embedded SDK ports.
+- **Phase 4 (v1.0 — Planned)**: Matter Compatibility Proxy, native SDK hardware prototypes, and physical robot safety-interlock validation.
 
 See [`docs/roadmap.md`](./docs/roadmap.md) for exit criteria.
 

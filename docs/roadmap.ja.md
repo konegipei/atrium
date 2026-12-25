@@ -33,15 +33,17 @@
 
 **目標**: 決定論的 System 1 SDK をスタンドアロンパッケージとして切り出し、地域プロファイルを拡充し、より幅広い国際的採用に向けてマルチプロバイダのホスト AI アダプターを追加する。
 
+**ステータス**: ワークスペース実装・各種自動検証まで完了（パブリック npm レジストリ公開はスコープ空き状況の最終確認後に実施予定）。
+
 - **スコープ**
-  - `simulator/src/core/` をスタンドアロンのワークスペースパッケージ（`packages/appliance-sdk` および `packages/protocol`）として抽出し、UI・ブラウザ依存ゼロで npm に公開する。
-  - デフォルトの JP プロファイルに加え、海外地域の参照プロファイルを追加する。
-  - 複数のクラウド・ローカル LLM ランタイムに対応するマルチプロバイダのホスト AI アダプター層。
-  - リポジトリガバナンスの拡充（`CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`）および追加の JSON Schema（パケット・プロファイルスキーマ）。
+  - 決定論的 System 1 コアをスタンドアロンのワークスペースパッケージ（[`packages/protocol`](../packages/protocol) および [`packages/appliance-sdk`](../packages/appliance-sdk)）として抽出し、UI・ブラウザ・LLM SDK 依存ゼロでビルド・テスト・`npm pack --dry-run` を検証（npm 公開準備完了）。
+  - デフォルトの [`profiles/jp-100v-30a/profile.json`](../profiles/jp-100v-30a/profile.json) に加え、海外地域の参照プロファイル（[`profiles/eu-230v-16a/profile.json`](../profiles/eu-230v-16a/profile.json) / [`profiles/us-120v-dr/profile.json`](../profiles/us-120v-dr/profile.json)）と Living Studio のライブ切替を追加。
+  - 外部 SDK 追加ゼロのマルチプロバイダ Host AI アダプター層（`simulator/src/core/ai/`）を実装し、Google Gemini・OpenAI 互換・Anthropic Messages API・ローカル Ollama（API キー不要）を共通インターフェース（`HostAiProviderAdapter` + `ToolCallingOrchestrator`）および自動 `LOCAL` フォールバック上で動作対応。
+  - リポジトリガバナンス（[`CONTRIBUTING.md`](../CONTRIBUTING.md)、[`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md)、PR/Issue テンプレート）および追加の JSON Schema Draft 2020-12（[`spec/v0.1/packet.schema.json`](../spec/v0.1/packet.schema.json) / [`spec/v0.1/profile.schema.json`](../spec/v0.1/profile.schema.json)）を整備。
 - **完了条件**
-  - スタンドアロン SDK パッケージが UI・ブラウザ依存ゼロでビルド、公開、テスト通過する。
-  - 少なくとも2つの地域参照プロファイルが自動テストで検証されている。
-  - 複数のホスト AI プロバイダが共通オーケストレーターのアダプターインターフェース上で動作する。
+  - スタンドアロン SDK パッケージが UI・ブラウザ依存ゼロでビルド・テスト・`npm pack --dry-run` を通過する（*ワークスペース検証済み。npm レジストリ実公開はスコープ最終確認後に実施*）。
+  - 少なくとも2つの地域参照プロファイルが自動テストで検証されている（*3 プロファイル検証済み: `jp-100v-30a`, `eu-230v-16a`, `us-120v-dr`*）。
+  - 複数のホスト AI プロバイダが共通オーケストレーターのアダプターインターフェース上で動作する（*Gemini / OpenAI 互換 / Ollama / Anthropic で検証済み*）。
   - 幅広い国際ローンチの準備が整っている。
 
 ---

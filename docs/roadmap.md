@@ -33,15 +33,17 @@ This roadmap tracks the evolution of Atrium by **capabilities and exit criteria*
 
 **Goal**: Extract the deterministic System 1 SDK into standalone packages, expand regional profiles, and add multi-provider host AI adapters for broader international adoption.
 
+**Status**: Implemented and verified in the monorepo workspace; final public npm registry publishing pending package scope confirmation.
+
 - **Scope**
-  - Extract `simulator/src/core/` into standalone workspace packages (`packages/appliance-sdk` and `packages/protocol`) published to npm with zero UI or browser dependencies.
-  - Additional overseas regional reference profiles contributed alongside the default JP profile.
-  - Multi-provider host AI adapter layer supporting multiple cloud and local LLM runtimes.
-  - Expanded repository governance (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`) and additional JSON Schemas (packet and profile schemas).
+  - Extracted deterministic System 1 core into standalone workspace packages ([`packages/protocol`](../packages/protocol) and [`packages/appliance-sdk`](../packages/appliance-sdk)) with zero UI, browser, or LLM SDK dependencies and `npm pack --dry-run` tarball verification (ready for npm publication).
+  - Added overseas regional reference profiles ([`profiles/eu-230v-16a/profile.json`](../profiles/eu-230v-16a/profile.json) and [`profiles/us-120v-dr/profile.json`](../profiles/us-120v-dr/profile.json)) alongside [`profiles/jp-100v-30a/profile.json`](../profiles/jp-100v-30a/profile.json), with live profile switching in Atrium Living Studio.
+  - Built a zero-extra-dependency multi-provider Host AI adapter layer (`simulator/src/core/ai/`) supporting Google Gemini, OpenAI-compatible endpoints, Anthropic Messages API, and local Ollama (no API key required) behind a shared `HostAiProviderAdapter` + `ToolCallingOrchestrator` interface with automatic `LOCAL` fallback.
+  - Added repository governance ([`CONTRIBUTING.md`](../CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md), PR/Issue templates) and JSON Schemas Draft 2020-12 ([`spec/v0.1/packet.schema.json`](../spec/v0.1/packet.schema.json) and [`spec/v0.1/profile.schema.json`](../spec/v0.1/profile.schema.json)).
 - **Exit Criteria**
-  - Standalone SDK packages build, publish, and pass tests with zero UI or browser dependencies.
-  - At least two regional reference profiles are validated by automated tests.
-  - Multiple host AI providers run through the shared orchestrator adapter interface.
+  - Standalone SDK packages build, pass tests, and pass `npm pack --dry-run` with zero UI or browser dependencies *(verified in workspace; npm registry publish pending final scope check)*.
+  - At least two regional reference profiles are validated by automated tests *(3 profiles verified: `jp-100v-30a`, `eu-230v-16a`, `us-120v-dr`)*.
+  - Multiple host AI providers run through the shared orchestrator adapter interface *(verified across Gemini, OpenAI-compatible, Ollama, and Anthropic adapters)*.
   - Ready for broad international launch.
 
 ---

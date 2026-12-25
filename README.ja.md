@@ -13,7 +13,7 @@
 
 **単一の家庭用 AI ロボット（System 2）が、メーカーを問わずルールベースの家電（System 1）を確認ダイアログなしで協調制御する設計のオープンプロトコルです。**
 
-> 仕様書・JSON Schema・プロファイル・ロードマップは英語が正本です。**Atrium Living Studio** は `JA | EN` 表示、11 家電、カスタム家電定義（`SDK_MANIFEST`）、機器同士の接続図表示、動的電力予算制御に対応しています。※ v0.1 はシミュレーターによる検証版であり、実機連携は Phase 4 で予定しています。
+> 仕様書・JSON Schema・プロファイル・ロードマップは英語が正本です。**Atrium Living Studio** は `JA | EN` 表示、11 家電、地域プロファイル切替（`jp-100v-30a` / `eu-230v-16a` / `us-120v-dr`）、カスタム家電定義（`SDK_MANIFEST`）、機器同士の接続図表示、動的電力予算制御に対応しています。※ v0.1/v0.2 はシミュレーターによる検証版であり、実機連携は Phase 4 で予定しています。
 
 ---
 
@@ -60,7 +60,7 @@ flowchart TB
 
     subgraph Coord["Atrium 協調レイヤー（Apache 2.0）"]
         direction LR
-        Profile["<b>リファレンスプロファイル</b><br/>profiles/jp-100v-30a"]
+        Profile["<b>リファレンスプロファイル</b><br/>profiles/jp-100v-30a, eu-230v-16a, us-120v-dr"]
         Primitives["<b>メッセージプリミティブ</b><br/>MANIFEST / STATE / COMMAND<br/>RESPONSE / FAST_GATE_REFLEX"]
         Profile -.->|"制約・既定値"| Primitives
     end
@@ -96,34 +96,71 @@ flowchart TB
 
 ## クイックスタート（APIキー不要）
 
-`simulator/src/core/` の UI 非依存コアとローカルのルールベース・プランナーを内蔵しており、API キーなしで動作します。
+本リポジトリはルート配下の npm workspaces モノレポ（`packages/protocol`・`packages/appliance-sdk`・`simulator/`）として構成しています。ローカルのルールベース・プランナーを内蔵しているため、API キーなしで動作します。
 
 ```bash
 git clone https://github.com/konegipei/atrium.git
-cd atrium/simulator
+cd atrium
 npm install
 npm run dev
 ```
 
-テストとビルド（`atrium/simulator` 内）：
+ライセンス検査・ビルド・テスト（リポジトリルートで実行）：
 
 ```bash
-npm test
+npm run check:licenses
 npm run build
+npm test
 ```
 
-### オプション：Live LLM モード（BYOK・メモリ保持のみ）
+### オプション：Live LLM モード（BYOK・マルチプロバイダ・メモリ保持のみ）
 
-**自身の API キーを入力する方式（BYOK）** のモーダルに Gemini API キーを入れると、実 LLM を使った `LIVE` モードを利用できます（`@google/genai` Function Calling・`thoughtSignature` 保持、モデル ID 変更可）。
-- キーは **ブラウザメモリのみ**（React/Zustand state）に保持し、`localStorage`・Cookie・バックエンドには保存しません。
-- 無効キー（`AUTH_ERROR`）・空キー（`API_KEY_MISSING`）・レート制限（`RATE_LIMIT`）時は通知を表示し、`LOCAL` モードへフォールバックします。
-- **セキュリティ警告**: 公開・静的ホスティング（GitHub Pages / Cloudflare Workers・Pages / Netlify / Vercel 等）のビルドでは **`VITE_GEMINI_API_KEY` を設定しないでください**。Vite がクライアント側 JS に値を埋め込みます。
+Living Studio の **自身の API キーを入力する方式（BYOK）** モーダルから、以下のプロバイダと任意のモデル ID を選択して実 LLM による `LIVE` モードを利用できます。
+- **Google Gemini**（`@google/genai` Function Calling・`thoughtSignature` 保持・推論レベル設定対応）
+- **OpenAI 互換エンドポイント**（標準 `fetch` による `/chat/completions` 呼び出し。クラウドおよびセルフホスト API に対応）
+- **Anthropic Messages API**（標準 `fetch` によるブラウザ直接呼び出しヘッダー対応）
+- **ローカル LLM（Ollama）**（`OLLAMA_ORIGINS` で CORS を許可した `http://localhost:11434/v1` に対し、API キー不要で実行可能）
+
+セキュリティとフォールバックの不変条件：
+- API キーは **ブラウザメモリのみ**（React/Zustand state）に保持し、`localStorage`・`sessionStorage`・Cookie・Atrium 側サーバーには一切保存・送信しません。
+- キー未入力／認証エラー（`API_KEY_MISSING` / `AUTH_ERROR`）・レート制限（`RATE_LIMIT`）・CORS／通信エラー（`CORS_ERROR` / `NETWORK_ERROR`）時は通知を表示し、`LOCAL` モードへ安全にフォールバックします。
+- **セキュリティ警告**: 公開・静的ホスティング（GitHub Pages / Cloudflare Workers・Pages / Netlify / Vercel 等）のビルドでは **`VITE_*` の秘密環境変数を設定しないでください**。Vite がクライアント側 JS に値を埋め込みます。
+
+---
+
+## スタンドアロン・ワークスペースパッケージ（v0.2・npm 公開準備中）
+
+決定論的な System 1 コアは、UI・DOM・ブラウザ API・LLM SDK 依存ゼロの独立ワークスペースパッケージとして切り出しています。
+
+- [`packages/protocol`](./packages/protocol)（`@atrium-protocol/protocol`）: ランタイム依存ゼロ。型定義・定数・バリデータ（`validateAndNormalizeManifest` / `validateReferenceProfile` / `validateM2MPacket`）およびビルド時に `spec/v0.1/` から同期される JSON Schema を提供。
+- [`packages/appliance-sdk`](./packages/appliance-sdk)（`@atrium-protocol/appliance-sdk`）: 依存は `@atrium-protocol/protocol` のみ。`ApplianceNode`・`M2MBus`・`ApplianceManifestRegistry`・プロファイル補助関数・`createBuiltinManifests(profile)` を提供。
+
+> **公開ステータスについて**: 両パッケージは `npm pack --dry-run` によるパッケージ構成検証まで完了していますが、パブリック npm レジストリへの実公開はスコープ空き状況の最終確認後に行う予定です。現在は本リポジトリ内の npm workspaces から参照・利用できます。
+
+本ワークスペース内での利用例（Node.js ESM・ブラウザ不要）：
+
+```ts
+import {
+  ApplianceNode,
+  M2MBus,
+  createBuiltinManifests,
+  createDefaultPowerBudget,
+  getReferenceProfile,
+} from '@atrium-protocol/appliance-sdk';
+
+const profile = getReferenceProfile('eu-230v-16a');
+const manifests = createBuiltinManifests(profile);
+const bus = new M2MBus(
+  [new ApplianceNode(manifests['ac-01']), new ApplianceNode(manifests['oven-01'])],
+  createDefaultPowerBudget(profile)
+);
+```
 
 ---
 
 ## Living Studio で検証できる5つの協調パターン
 
-1. **動的電力上限（`1,500W–3,000W`）**: 稼働中に電力上限を下げると、途中で止められない工程を保護しつつ、優先度の低い家電から自動で抑制します（`BUDGET_DROP_CURTAILMENT`）。
+1. **動的電力上限と地域プロファイル切替**: `jp-100v-30a`（3,000W / JPY）・`eu-230v-16a`（3,680W / EUR）・`us-120v-dr`（ハード 4,800W / DR 3,600W / USD）を画面上部から切り替えられます。稼働中に電力上限を下げると、途中で止められない工程を保護しつつ、優先度の低い家電から自動で抑制します（`BUDGET_DROP_CURTAILMENT`）。
 2. **起動前の物理作業と待機**: 食材のセットなど事前作業が必要な家電は、未準備の間は起動要求を断り（`NACK: PREP_REQUIRED`）、ロボットの作業完了後（`ROBOT_PREP_COMPLETED`）に起動します。
 3. **予定変更時の安全な拒否**: 沸騰や蒸らし中など途中で止められない工程ではキャンセルを拒否し（`NACK: PHYSICAL_LOCK`）、完了後の処理予定（`COOKING_COMPLETED` 監視）へ切り替えます。
 4. **障害物の位置共有と再清掃**: 床に障害物を置くと、ロボット掃除機がその位置を共有して迂回し、家庭用ロボットの回収後に未清掃エリアへ戻ります（Stigmergy: `OBSTACLE_FOUND` → `RESUMING_UNCLEANED_AREA`）。
@@ -133,9 +170,11 @@ npm run build
 
 ## グローバル仕様とリファレンス・プロファイル
 
-地域ごとの電圧・通貨・契約電力上限はプロトコルコアから分離しています。
+地域ごとの電圧・通貨・契約電力上限はプロトコルコアから分離し、[`spec/v0.1/profile.schema.json`](./spec/v0.1/profile.schema.json) でスキーマ検証しています。
 
-- 既定プロファイル: [`profiles/jp-100v-30a/profile.json`](./profiles/jp-100v-30a/profile.json)（`100V / 30A = 3,000W`、電力上限超過を防ぐ自動待機・抑制の検証用）
+- [`profiles/jp-100v-30a/profile.json`](./profiles/jp-100v-30a/profile.json)（既定）: `100V / 30A = 3,000W`（`static_contract`, `JPY`）— 電力上限超過を防ぐ自動待機・抑制の検証用。
+- [`profiles/eu-230v-16a/profile.json`](./profiles/eu-230v-16a/profile.json): `230V / 16A = 3,680W`（`static_contract`, `EUR`）— 欧州の単相住宅回路向け。
+- [`profiles/us-120v-dr/profile.json`](./profiles/us-120v-dr/profile.json): `120V / 40A`（ハード上限 `4,800W` / 有効な `demand_response` 上限 `3,600W`, `USD`）— ハード上限以下での動的電力予算制御の検証用。
 - 利用可能な電力上限（`available_power_budget_w`）は契約ブレーカー上限（`breaker_hard_limit_w`）の範囲で動的に変動するモデルで、太陽光 PV・蓄電池・動的料金・デマンドレスポンス等を扱える設計です。
 
 ---
@@ -158,19 +197,22 @@ npm run build
 ## リポジトリ構成
 
 - [`spec/v0.1/protocol.md`](./spec/v0.1/protocol.md) — v0.1 プロトコル仕様書（英語）
-- [`spec/v0.1/manifest.schema.json`](./spec/v0.1/manifest.schema.json) — 家電の機能仕様（`SDK_MANIFEST`）用 JSON Schema（Draft 2020-12）
-- [`profiles/jp-100v-30a/profile.json`](./profiles/jp-100v-30a/profile.json) — 既定リファレンスプロファイル（3,000W）
-- [`simulator/`](./simulator) — Web リファレンス・シミュレーター
+- [`spec/v0.1/manifest.schema.json`](./spec/v0.1/manifest.schema.json)・[`packet.schema.json`](./spec/v0.1/packet.schema.json)・[`profile.schema.json`](./spec/v0.1/profile.schema.json) — JSON Schema（Draft 2020-12）
+- [`packages/protocol/`](./packages/protocol) — ランタイム依存ゼロの型・バリデータ・同期済み JSON Schema
+- [`packages/appliance-sdk/`](./packages/appliance-sdk) — UI 非依存の System 1 `ApplianceNode`・`M2MBus`・プロファイル対応マニフェスト
+- [`profiles/`](./profiles) — 地域リファレンスプロファイル正本（`jp-100v-30a`, `eu-230v-16a`, `us-120v-dr`）
+- [`simulator/`](./simulator) — Atrium Living Studio Web リファレンス・シミュレーターおよびマルチプロバイダ Host AI アダプター
 - [`docs/roadmap.md`](./docs/roadmap.md)（[日本語](./docs/roadmap.ja.md)）— Phase 1〜4 ロードマップ・完了条件
+- [`CONTRIBUTING.md`](./CONTRIBUTING.md)・[`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) — コントリビューション手順・行動規範
 
 ---
 
 ## ロードマップ概要
 
-- **Phase 1（v0.1）**: 仕様書・JSON Schema・`jp-100v-30a` プロファイル・CI・**Atrium Living Studio** リファレンス・シミュレーター。
-- **Phase 2（v0.2）**: `packages/appliance-sdk` / `packages/protocol` の独立・公開、追加地域プロファイル、マルチプロバイダ対応アダプター、ガバナンス・追加スキーマ。
-- **Phase 3（v0.3）**: 適合性テストスイート、マルチプロバイダ・ベンチマーク、標準 MCP サーバー、組み込み向け SDK 移植。
-- **Phase 4（v1.0）**: Matter Compatibility Proxy、Native SDK ハードウェア試作、実機ロボット安全インターロック検証。
+- **Phase 1（v0.1・完了）**: 仕様書・マニフェスト JSON Schema・`jp-100v-30a` プロファイル・CI・**Atrium Living Studio** リファレンス・シミュレーター。
+- **Phase 2（v0.2・ワークスペース実装完了／npm 公開準備完了）**: `packages/protocol` / `packages/appliance-sdk` の独立、欧州・北米プロファイル追加、マルチプロバイダ Host AI アダプター、パケット・プロファイル JSON Schema、ガバナンス文書。
+- **Phase 3（v0.3・予定）**: 適合性テストスイート、マルチプロバイダ・ベンチマーク、標準 MCP サーバー、組み込み向け SDK 移植。
+- **Phase 4（v1.0・予定）**: Matter Compatibility Proxy、Native SDK ハードウェア試作、実機ロボット安全インターロック検証。
 
 完了条件（Exit Criteria）を含む詳細は [`docs/roadmap.md`](./docs/roadmap.md)（[日本語](./docs/roadmap.ja.md)）を参照してください。
 
