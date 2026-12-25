@@ -7,9 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
-const SIMULATOR_DIR = path.join(REPO_ROOT, 'simulator');
-const LOCKFILE_PATH = path.join(SIMULATOR_DIR, 'package-lock.json');
-const NODE_MODULES_DIR = path.join(SIMULATOR_DIR, 'node_modules');
+const LOCKFILE_PATH = path.join(REPO_ROOT, 'package-lock.json');
+const ROOT_NODE_MODULES_DIR = path.join(REPO_ROOT, 'node_modules');
 
 // Apache-2.0-compatible permissive licenses plus narrow build-time allowances.
 // - MPL-2.0: used by `lightningcss*` (file-level weak copyleft build-time CSS compiler).
@@ -308,7 +307,7 @@ function inferNameFromLockPath(lockPath) {
   return idx >= 0 ? lockPath.slice(idx + marker.length) : lockPath;
 }
 
-function walkNodeModules(baseDir, relPrefix, visited) {
+function walkNodeModules(baseDir, relPrefix, visited, workspaceRealPaths) {
   if (!fs.existsSync(baseDir)) return;
 
   for (const dirent of fs.readdirSync(baseDir, { withFileTypes: true })) {
@@ -318,8 +317,20 @@ function walkNodeModules(baseDir, relPrefix, visited) {
     const fullPath = path.join(baseDir, dirent.name);
     const relPath = relPrefix ? `${relPrefix}/${dirent.name}` : `node_modules/${dirent.name}`;
 
+    if (dirent.isSymbolicLink()) {
+      try {
+        const real = fs.realpathSync(fullPath);
+        if (workspaceRealPaths.has(real)) {
+          continue;
+        }
+      } catch {
+        // Broken symlink; ignore here and let install/lockfile checks handle it.
+        continue;
+      }
+    }
+
     if (dirent.name.startsWith('@')) {
-      walkNodeModules(fullPath, relPath, visited);
+      walkNodeModules(fullPath, relPath, visited, workspaceRealPaths);
       continue;
     }
 
@@ -330,9 +341,13 @@ function walkNodeModules(baseDir, relPrefix, visited) {
 
     const nestedNm = path.join(fullPath, 'node_modules');
     if (fs.existsSync(nestedNm)) {
-      walkNodeModules(nestedNm, `${relPath}/node_modules`, visited);
+      walkNodeModules(nestedNm, `${relPath}/node_modules`, visited, workspaceRealPaths);
     }
   }
+}
+
+function isWorkspaceEntryPath(lockPath) {
+  return !lockPath.startsWith('node_modules/') && !lockPath.includes('/node_modules/');
 }
 
 function main() {
@@ -347,12 +362,32 @@ function main() {
   const licenseCounts = new Map();
   const violations = [];
   const lockPaths = new Set();
+  const workspaceDirs = new Set();
+  const workspaceRealPaths = new Set();
 
   let lockfileCount = 0;
+  let workspaceLinkCount = 0;
   let nodeModulesVerified = 0;
 
   for (const [lockPath, meta] of Object.entries(packages)) {
     if (lockPath === '') continue;
+    if (meta && meta.link === true) {
+      workspaceLinkCount++;
+      continue;
+    }
+
+    if (isWorkspaceEntryPath(lockPath)) {
+      workspaceDirs.add(lockPath);
+      const absWsPath = path.join(REPO_ROOT, lockPath);
+      if (fs.existsSync(absWsPath)) {
+        try {
+          workspaceRealPaths.add(fs.realpathSync(absWsPath));
+        } catch {
+          workspaceRealPaths.add(absWsPath);
+        }
+      }
+    }
+
     lockfileCount++;
     lockPaths.add(lockPath);
 
@@ -360,7 +395,7 @@ function main() {
     const pkgVersion = meta.version || 'unknown';
     let license = typeof meta.license === 'string' ? meta.license : null;
 
-    const nmPkgJsonPath = path.join(SIMULATOR_DIR, lockPath, 'package.json');
+    const nmPkgJsonPath = path.join(REPO_ROOT, lockPath, 'package.json');
     let nmInfo = null;
     if (fs.existsSync(nmPkgJsonPath)) {
       nodeModulesVerified++;
@@ -399,9 +434,17 @@ function main() {
     }
   }
 
-  // Catch any installed packages in node_modules missing from package-lock.json.
+  // Catch any installed packages in root or workspace node_modules missing from package-lock.json.
   const installed = new Map();
-  walkNodeModules(NODE_MODULES_DIR, '', installed);
+  walkNodeModules(ROOT_NODE_MODULES_DIR, 'node_modules', installed, workspaceRealPaths);
+  for (const wsDir of workspaceDirs) {
+    walkNodeModules(
+      path.join(REPO_ROOT, wsDir, 'node_modules'),
+      `${wsDir}/node_modules`,
+      installed,
+      workspaceRealPaths
+    );
+  }
   let extraInstalledCount = 0;
 
   for (const [relPath, pkgJsonPath] of installed.entries()) {
@@ -427,6 +470,10 @@ function main() {
   const totalChecked = lockfileCount + extraInstalledCount;
   console.log('=== Atrium Dependency License Check ===');
   console.log(`Lockfile packages checked:    ${lockfileCount}`);
+  console.log(`Workspace entries checked:    ${workspaceDirs.size}`);
+  if (workspaceLinkCount > 0) {
+    console.log(`Workspace links skipped:      ${workspaceLinkCount}`);
+  }
   console.log(`node_modules cross-checked:   ${nodeModulesVerified}`);
   if (extraInstalledCount > 0) {
     console.log(`Extra node_modules packages:  ${extraInstalledCount}`);

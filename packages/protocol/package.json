@@ -1,0 +1,43 @@
+{
+  "name": "@atrium-protocol/protocol",
+  "version": "0.2.0",
+  "description": "Open protocol types, constants, zero-dependency validators, and v0.1 JSON schemas for Atrium.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/konegipei/atrium.git",
+    "directory": "packages/protocol"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./schemas/manifest.schema.json": "./dist/schemas/manifest.schema.json",
+    "./schemas/packet.schema.json": "./dist/schemas/packet.schema.json",
+    "./schemas/profile.schema.json": "./dist/schemas/profile.schema.json"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node ../../scripts/sync-package-assets.mjs protocol",
+    "test": "vitest run",
+    "prepack": "npm run build && node ../../scripts/sync-package-assets.mjs protocol --pack",
+    "postpack": "node ../../scripts/sync-package-assets.mjs protocol --clean-pack"
+  },
+  "dependencies": {}
+}

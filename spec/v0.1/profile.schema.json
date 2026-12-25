@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atrium.org/spec/v0.1/profile.schema.json",
+  "title": "Atrium Regional Reference Profile",
+  "description": "JSON Schema (Draft 2020-12) for regional electrical and billing reference profiles in Atrium v0.1.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "profile_id",
+    "name",
+    "description",
+    "region",
+    "locale",
+    "grid",
+    "power_budget",
+    "billing"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "0.1"
+    },
+    "profile_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "region": {
+      "type": "string",
+      "pattern": "^[A-Z]{2,3}$"
+    },
+    "locale": {
+      "type": "string",
+      "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+    },
+    "grid": {
+      "type": "object",
+      "required": ["nominal_voltage_v", "frequency_hz", "main_breaker_amperes"],
+      "additionalProperties": true,
+      "properties": {
+        "nominal_voltage_v": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "frequency_hz": {
+          "type": "string",
+          "minLength": 1
+        },
+        "main_breaker_amperes": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "power_budget": {
+      "type": "object",
+      "required": [
+        "breaker_hard_limit_w",
+        "available_power_budget_w",
+        "caution_threshold_ratio",
+        "source"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "breaker_hard_limit_w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "available_power_budget_w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "caution_threshold_ratio": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "static_contract",
+            "dynamic_solar_battery",
+            "demand_response",
+            "tariff_cap"
+          ]
+        },
+        "slider_min_w": {
+          "type": "number",
+          "minimum": 500
+        },
+        "chaos_drop_target_w": {
+          "type": "number",
+          "minimum": 500
+        }
+      }
+    },
+    "billing": {
+      "type": "object",
+      "required": ["currency", "default_tariff_per_kwh"],
+      "additionalProperties": true,
+      "properties": {
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "default_tariff_per_kwh": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

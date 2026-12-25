@@ -1,0 +1,43 @@
+{
+  "name": "@atrium-protocol/appliance-sdk",
+  "version": "0.2.0",
+  "description": "Deterministic, LLM-free System 1 Appliance MCU state machine and Single-Gate Fast Gate M2M Bus SDK for Atrium.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/konegipei/atrium.git",
+    "directory": "packages/appliance-sdk"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "sync": "node ../../scripts/sync-package-assets.mjs appliance-sdk",
+    "build": "npm run sync && tsc -p tsconfig.json",
+    "test": "npm run sync && vitest run",
+    "prepack": "npm run build && node ../../scripts/sync-package-assets.mjs appliance-sdk --pack",
+    "postpack": "node ../../scripts/sync-package-assets.mjs appliance-sdk --clean-pack"
+  },
+  "dependencies": {
+    "@atrium-protocol/protocol": "0.2.0"
+  }
+}

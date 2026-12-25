@@ -1,0 +1,305 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atrium.org/spec/v0.1/packet.schema.json",
+  "title": "Atrium Home M2M Packet",
+  "description": "JSON Schema (Draft 2020-12) for HomeM2MPacket envelopes and type-specific payloads in Atrium v0.1.",
+  "type": "object",
+  "required": [
+    "id",
+    "tier",
+    "latencyMs",
+    "protocol",
+    "simTimeSec",
+    "simTime",
+    "timestamp",
+    "packet_type",
+    "sender",
+    "receiver",
+    "severity",
+    "summary",
+    "payload"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tier": {
+      "type": "string",
+      "enum": ["system1", "system2"]
+    },
+    "latencyMs": {
+      "type": "number",
+      "minimum": 0
+    },
+    "protocol": {
+      "type": "string",
+      "const": "atrium/v0.1"
+    },
+    "simTimeSec": {
+      "type": "number",
+      "minimum": 0
+    },
+    "simTime": {
+      "type": "string",
+      "pattern": "^\\d{2}:\\d{2}(:\\d{2})?$"
+    },
+    "timestamp": {
+      "type": "number",
+      "minimum": 0
+    },
+    "packet_type": {
+      "type": "string",
+      "enum": [
+        "SDK_MANIFEST",
+        "STATE_BROADCAST",
+        "FAST_GATE_REFLEX",
+        "ORCHESTRATION_COMMAND",
+        "SDK_RESPONSE"
+      ]
+    },
+    "sender": {
+      "type": "string",
+      "minLength": 1
+    },
+    "receiver": {
+      "type": "string",
+      "minLength": 1
+    },
+    "applianceId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["info", "success", "warning", "danger"]
+    },
+    "summaryKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "packet_type": { "const": "SDK_MANIFEST" }
+        },
+        "required": ["packet_type"]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "manifest.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "packet_type": { "const": "ORCHESTRATION_COMMAND" }
+        },
+        "required": ["packet_type"]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["command_mode"],
+            "additionalProperties": true,
+            "properties": {
+              "command_mode": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "packet_type": { "const": "SDK_RESPONSE" }
+        },
+        "required": ["packet_type"]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["status"],
+            "additionalProperties": true,
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": ["ACK", "NACK"]
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "status": { "const": "NACK" }
+                  },
+                  "required": ["status"]
+                },
+                "then": {
+                  "required": ["reason"],
+                  "properties": {
+                    "reason": {
+                      "type": "string",
+                      "enum": ["PHYSICAL_LOCK", "PREP_REQUIRED", "INVALID_MODE"]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "status": { "const": "ACK" }
+                  },
+                  "required": ["status"]
+                },
+                "then": {
+                  "required": ["applied_mode"],
+                  "properties": {
+                    "applied_mode": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "packet_type": { "const": "FAST_GATE_REFLEX" }
+        },
+        "required": ["packet_type"]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["action"],
+            "additionalProperties": true,
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["HOLD_FOR_BUDGET", "BUDGET_DROP_CURTAILMENT"]
+              },
+              "latency_ms": {
+                "type": "number",
+                "minimum": 0
+              },
+              "requested_mode": {
+                "type": "string",
+                "minLength": 1
+              },
+              "requested_power_w": {
+                "type": "number",
+                "minimum": 0
+              },
+              "current_total_w": {
+                "type": "number",
+                "minimum": 0
+              },
+              "projected_total_w": {
+                "type": "number",
+                "minimum": 0
+              },
+              "available_power_budget_w": {
+                "type": "number",
+                "minimum": 0
+              },
+              "excess_w": {
+                "type": "number",
+                "minimum": 0
+              },
+              "curtailment_priority": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "from_mode": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to_mode": {
+                "type": "string",
+                "minLength": 1
+              },
+              "freed_w": {
+                "type": "number",
+                "minimum": 0
+              },
+              "new_total_w": {
+                "type": "number",
+                "minimum": 0
+              },
+              "event": {
+                "type": "string",
+                "minLength": 1
+              },
+              "mode": {
+                "type": "string",
+                "minLength": 1
+              },
+              "from_phase": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to_phase": {
+                "type": "string",
+                "minLength": 1
+              },
+              "needed_delta_w": {
+                "type": "number",
+                "minimum": 0
+              },
+              "reserved_for": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "packet_type": { "const": "STATE_BROADCAST" }
+        },
+        "required": ["packet_type"]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": true
+          }
+        }
+      }
+    }
+  ]
+}

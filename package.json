@@ -1,0 +1,22 @@
+{
+  "name": "atrium-monorepo",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "simulator"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=simulator",
+    "build": "npm run build -w packages/protocol && npm run build -w packages/appliance-sdk && npm run build -w simulator",
+    "test": "npm run test -w packages/protocol && npm run test -w packages/appliance-sdk && npm run test -w simulator",
+    "check:licenses": "node scripts/check-licenses.mjs"
+  },
+  "devDependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "typescript": "~5.8.3",
+    "vitest": "^5.1.2"
+  }
+}
