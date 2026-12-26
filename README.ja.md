@@ -13,13 +13,13 @@
 
 **単一の家庭用 AI ロボット（System 2）が、メーカーを問わずルールベースの家電（System 1）を確認ダイアログなしで協調制御する設計のオープンプロトコルです。**
 
-> 仕様書・JSON Schema・プロファイル・ロードマップは英語が正本です。**Atrium Living Studio** は `JA | EN` 表示、11 家電、地域プロファイル切替（`jp-100v-30a` / `eu-230v-16a` / `us-120v-dr`）、カスタム家電定義（`SDK_MANIFEST`）、機器同士の接続図表示、動的電力予算制御に対応しています。※ v0.1/v0.2 はシミュレーターによる検証版であり、実機連携は Phase 4 で予定しています。
+> 仕様書・JSON Schema・プロファイル・ロードマップは英語を基準としています。**Atrium Living Studio** は `JA | EN` 表示、11 家電、地域プロファイル切替（`jp-100v-30a` / `eu-230v-16a` / `us-120v-dr`）、カスタム家電定義（`SDK_MANIFEST`）、機器同士の接続図表示、動的電力予算制御に対応しています。※ v0.1/v0.2 はシミュレーターによる検証版であり、実機連携は Phase 4 で予定しています。
 
 ---
 
 ## デモプレビュー
 
-| 電力上限の自動調停 | 途中で止められない工程の保護 | 接続図と判定ログ |
+| 電力上限の自動調整 | 途中で止められない工程の保護 | 接続図と判定ログ |
 | :---: | :---: | :---: |
 | ![Fast Gate Arbitration Demo](docs/media/demo-fast-gate.gif) | ![Physical Lock NACK Recovery](docs/media/physical-lock-nack.png) | ![Topology & Packet Inspector](docs/media/packet-inspector.png) |
 | *炊飯器の沸騰中に電力上限が下がると、優先度の低い家電を自動で抑制し、電子レンジの起動も待機させてブレーカー超過を防ぎます* | *沸騰中のキャンセル要求を自動で拒否し、代わりに炊き上がり後の処理予定を登録して冷蔵庫を事前保冷します* | *AI ロボット・通信バス・各家電の接続図と、電力上限超過を防ぐために起動を待機させたときの判定ログ（JSON）* |
@@ -32,7 +32,7 @@
 
 1. **確認ポップアップの廃止**: 「洗濯を開始していいですか？」のような承認通知を、家電側のルールベースな安全チェックに置き換える設計です。
 2. **IoT 非対応家電の多さとメーカー分断**: 現実の家庭にはネットワーク非対応の家電が多く、対応製品もメーカーごとのアプリに閉じがちで横断連携が難しい状況です。
-3. **上位の協調層の不在**: 機器制御や電力情報の取得、外部データ連携（MCP）の標準はあるものの、**途中で止められない工程の保護**、**電力上限を超えないためのミリ秒単位の起動制限・自動待機**、**ロボット作業と消費電力のトレードオフ調停**を扱う共通の標準レイヤーはまだ普及していません。
+3. **上位の協調層の不在**: 機器制御や電力情報の取得、外部データ連携（MCP）の標準はあるものの、**途中で止められない工程の保護**、**電力上限を超えないためのミリ秒単位の起動制限・自動待機**、**ロボットの作業と消費電力のバランス調整**を扱う共通の標準レイヤーはまだ普及していません。
 
 ---
 
@@ -48,7 +48,7 @@ Atrium は **Matter**（機器接続・制御・電力/料金データ）の上�
 
 ```mermaid
 flowchart TB
-    User["<b>住人</b><br/>一方通行の意図 / 確認ダイアログゼロ"]
+    User["<b>住人</b><br/>指示を一方的に伝える / 確認ダイアログなし"]
 
     subgraph S2["System 2: ホストAI / 家庭用 AI ロボット（家庭内唯一のLLM）"]
         Orch["<b>Atrium オーケストレーター</b><br/>意図解釈・トレードオフ・手順計画・回復"]
@@ -73,7 +73,7 @@ flowchart TB
         Proxy <-->|"Matter"| Matter
     end
 
-    User -->|"一方通行チャット"| Orch
+    User -->|"一方的な指示"| Orch
     Orch <-->|"コマンド・電力予算 / 状態・応答"| Coord
     Coord <--> Native
     Coord <--> Proxy
@@ -118,10 +118,10 @@ npm test
 Living Studio の **自身の API キーを入力する方式（BYOK）** モーダルから、以下のプロバイダと任意のモデル ID を選択して実 LLM による `LIVE` モードを利用できます。
 - **Google Gemini**（`@google/genai` Function Calling・`thoughtSignature` 保持・推論レベル設定対応）
 - **OpenAI 互換エンドポイント**（標準 `fetch` による `/chat/completions` 呼び出し。クラウドおよびセルフホスト API に対応）
-- **Anthropic Messages API**（標準 `fetch` によるブラウザ直接呼び出しヘッダー対応）
+- **Anthropic Messages API**（標準 `fetch` を使い、ブラウザからの直接呼び出しに対応）
 - **ローカル LLM（Ollama）**（`OLLAMA_ORIGINS` で CORS を許可した `http://localhost:11434/v1` に対し、API キー不要で実行可能）
 
-セキュリティとフォールバックの不変条件：
+セキュリティとエラー時の動作ルール：
 - API キーは **ブラウザメモリのみ**（React/Zustand state）に保持し、`localStorage`・`sessionStorage`・Cookie・Atrium 側サーバーには一切保存・送信しません。
 - キー未入力／認証エラー（`API_KEY_MISSING` / `AUTH_ERROR`）・レート制限（`RATE_LIMIT`）・CORS／通信エラー（`CORS_ERROR` / `NETWORK_ERROR`）時は通知を表示し、`LOCAL` モードへ安全にフォールバックします。
 - **セキュリティ警告**: 公開・静的ホスティング（GitHub Pages / Cloudflare Workers・Pages / Netlify / Vercel 等）のビルドでは **`VITE_*` の秘密環境変数を設定しないでください**。Vite がクライアント側 JS に値を埋め込みます。
@@ -200,17 +200,17 @@ const bus = new M2MBus(
 - [`spec/v0.1/manifest.schema.json`](./spec/v0.1/manifest.schema.json)・[`packet.schema.json`](./spec/v0.1/packet.schema.json)・[`profile.schema.json`](./spec/v0.1/profile.schema.json) — JSON Schema（Draft 2020-12）
 - [`packages/protocol/`](./packages/protocol) — ランタイム依存ゼロの型・バリデータ・同期済み JSON Schema
 - [`packages/appliance-sdk/`](./packages/appliance-sdk) — UI 非依存の System 1 `ApplianceNode`・`M2MBus`・プロファイル対応マニフェスト
-- [`profiles/`](./profiles) — 地域リファレンスプロファイル正本（`jp-100v-30a`, `eu-230v-16a`, `us-120v-dr`）
+- [`profiles/`](./profiles) — 地域リファレンスプロファイルの元ファイル（`jp-100v-30a`, `eu-230v-16a`, `us-120v-dr`）
 - [`simulator/`](./simulator) — Atrium Living Studio Web リファレンス・シミュレーターおよびマルチプロバイダ Host AI アダプター
 - [`docs/roadmap.md`](./docs/roadmap.md)（[日本語](./docs/roadmap.ja.md)）— Phase 1〜4 ロードマップ・完了条件
-- [`CONTRIBUTING.md`](./CONTRIBUTING.md)・[`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) — コントリビューション手順・行動規範
+- [`CONTRIBUTING.md`](./CONTRIBUTING.md)・[`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) — コントリビュート用ガイド・行動規範
 
 ---
 
 ## ロードマップ概要
 
 - **Phase 1（v0.1・完了）**: 仕様書・マニフェスト JSON Schema・`jp-100v-30a` プロファイル・CI・**Atrium Living Studio** リファレンス・シミュレーター。
-- **Phase 2（v0.2・ワークスペース実装完了／npm 公開準備完了）**: `packages/protocol` / `packages/appliance-sdk` の独立、欧州・北米プロファイル追加、マルチプロバイダ Host AI アダプター、パケット・プロファイル JSON Schema、ガバナンス文書。
+- **Phase 2（v0.2・ワークスペース実装完了／npm 公開準備完了）**: `packages/protocol` / `packages/appliance-sdk` の独立、欧州・北米プロファイル追加、マルチプロバイダ Host AI アダプター、パケット・プロファイル JSON Schema、コントリビュート用ガイド・行動規範。
 - **Phase 3（v0.3・予定）**: 適合性テストスイート、マルチプロバイダ・ベンチマーク、標準 MCP サーバー、組み込み向け SDK 移植。
 - **Phase 4（v1.0・予定）**: Matter Compatibility Proxy、Native SDK ハードウェア試作、実機ロボット安全インターロック検証。
 
