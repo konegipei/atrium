@@ -194,15 +194,31 @@ const bus = new M2MBus(
 
 ---
 
+## エコシステムツール群（v0.3 — 適合性テスト・ベンチマーク・MCP サーバー・組み込み C11）
+
+Atrium v0.3 では、サードパーティの検証・計測・外部エージェント連携・マイコン組み込みに向けた 4 つのツール群を追加しています。
+
+- **自動適合性テストスイート**（[`packages/conformance`](./packages/conformance) / [ガイド](./docs/conformance.ja.md)）: `SDK_MANIFEST` や非同期カスタムアダプターを `C1`〜`C7` で自動検証（`npm run conformance`）。サンプルマニフェスト [`examples/conformance/sample-countertop-oven.manifest.json`](./examples/conformance/sample-countertop-oven.manifest.json) 同梱。
+- **マルチプロバイダ・ベンチマーク**（[`packages/benchmark`](./packages/benchmark) / [レポート＆ガイド](./docs/benchmarks.ja.md)）: 全 6 シナリオ（`B1`〜`B6`）× 3 地域プロファイルをヘッドレス・DOM 非依存で計測（`npm run benchmark`）。決定論的 CI ベースライン（`local` / `mock-llm`）と任意の実 LLM 計測を明確に分離。
+- **標準 MCP サーバー**（[`packages/mcp-server`](./packages/mcp-server) / [ガイド](./docs/mcp-server.ja.md)）: 外部依存ゼロの改行区切り JSON-RPC 2.0 over stdio 実装。単一ゲート M2M Bus を 8 ツール・3 静的リソース・リソーステンプレート（`atrium://appliances/{applianceId}/manifest`）・プロンプトとして公開。
+- **組み込み向け軽量 C11 移植版**（[`ports/embedded-c`](./ports/embedded-c)）: `malloc` ゼロ・厳格 ISO C11 の System 1 リファレンス実装（`sizeof(atrium_node_t) = 32 B`, `sizeof(atrium_bus_t) = 144 B`）。切り詰め検知付き JSON シリアライザとクロス言語 `C1`〜`C7` 適合性テストを実装（`npm run test:embedded`）。
+
+---
+
 ## リポジトリ構成
 
 - [`spec/v0.1/protocol.md`](./spec/v0.1/protocol.md) — v0.1 プロトコル仕様書（英語）
 - [`spec/v0.1/manifest.schema.json`](./spec/v0.1/manifest.schema.json)・[`packet.schema.json`](./spec/v0.1/packet.schema.json)・[`profile.schema.json`](./spec/v0.1/profile.schema.json) — JSON Schema（Draft 2020-12）
 - [`packages/protocol/`](./packages/protocol) — ランタイム依存ゼロの型・バリデータ・同期済み JSON Schema
 - [`packages/appliance-sdk/`](./packages/appliance-sdk) — UI 非依存の System 1 `ApplianceNode`・`M2MBus`・プロファイル対応マニフェスト
-- [`profiles/`](./profiles) — 地域リファレンスプロファイルの元ファイル（`jp-100v-30a`, `eu-230v-16a`, `us-120v-dr`）
+- [`packages/conformance/`](./packages/conformance) — 自動適合性テストスイートおよび CLI（`atrium-conformance`）
+- [`packages/benchmark/`](./packages/benchmark) — 再現可能なマルチプロバイダ・オーケストレーション・ベンチマーク（`atrium-benchmark`）
+- [`packages/mcp-server/`](./packages/mcp-server) — 外部依存ゼロの標準 MCP stdio サーバー（`atrium-mcp-server`）
+- [`ports/embedded-c/`](./ports/embedded-c) — `malloc` ゼロの ISO C11 System 1 SDK リファレンス移植版・適合性ブリッジ
+- [`examples/conformance/`](./examples/conformance) — サードパーティ向けサンプル `SDK_MANIFEST`
+- [`profiles/`](./profiles) — 地域リファレンスプロファイル（`jp-100v-30a`, `eu-230v-16a`, `us-120v-dr`）
 - [`simulator/`](./simulator) — Atrium Living Studio Web リファレンス・シミュレーターおよびマルチプロバイダ Host AI アダプター
-- [`docs/roadmap.md`](./docs/roadmap.md)（[日本語](./docs/roadmap.ja.md)）— Phase 1〜4 ロードマップ・完了条件
+- [`docs/`](./docs/roadmap.ja.md) — ロードマップ、[適合性テストガイド](./docs/conformance.ja.md)、[ベンチマークガイド](./docs/benchmarks.ja.md)、[MCP サーバーガイド](./docs/mcp-server.ja.md)
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md)・[`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) — コントリビュート用ガイド・行動規範
 
 ---
@@ -211,7 +227,7 @@ const bus = new M2MBus(
 
 - **Phase 1（v0.1・完了）**: 仕様書・マニフェスト JSON Schema・`jp-100v-30a` プロファイル・CI・**Atrium Living Studio** リファレンス・シミュレーター。
 - **Phase 2（v0.2・ワークスペース実装完了／npm 公開準備完了）**: `packages/protocol` / `packages/appliance-sdk` の独立、欧州・北米プロファイル追加、マルチプロバイダ Host AI アダプター、パケット・プロファイル JSON Schema、コントリビュート用ガイド・行動規範。
-- **Phase 3（v0.3・予定）**: 適合性テストスイート、マルチプロバイダ・ベンチマーク、標準 MCP サーバー、組み込み向け SDK 移植。
+- **Phase 3（v0.3・ワークスペース実装＆検証完了）**: 自動適合性テストスイート（`@atrium-protocol/conformance`）、再現可能なマルチプロバイダ・ベンチマーク（`@atrium-protocol/benchmark`）、標準 MCP stdio サーバー（`@atrium-protocol/mcp-server`）、クロス言語検証済みの ISO C11 組み込みリファレンス実装（`ports/embedded-c/`）。
 - **Phase 4（v1.0・予定）**: Matter Compatibility Proxy、Native SDK ハードウェア試作、実機ロボット安全インターロック検証。
 
 完了条件（Exit Criteria）を含む詳細は [`docs/roadmap.md`](./docs/roadmap.md)（[日本語](./docs/roadmap.ja.md)）を参照してください。

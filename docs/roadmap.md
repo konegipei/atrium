@@ -52,14 +52,16 @@ This roadmap tracks the evolution of Atrium by **capabilities and exit criteria*
 
 **Goal**: Enable third-party appliance, robot, and gateway developers to validate and benchmark Atrium implementations objectively.
 
+**Status**: Implemented and verified in the monorepo workspace (CI-integrated; final public npm registry publishing pending package scope confirmation).
+
 - **Scope**
-  - Automated Conformance Test Suite for third-party appliance nodes (`SDK_MANIFEST` validity, `NACK: PHYSICAL_LOCK` enforcement, `FAST_GATE_REFLEX` admission safety).
-  - Reproducible multi-provider orchestration benchmarks (breaker-exceedance prevention, rejection recovery rate, coordination latency).
-  - Standard MCP server exposing the Atrium M2M Bus to external agent ecosystems.
-  - Lightweight System 1 SDK reference ports targeting embedded environments.
+  - Automated Conformance Test Suite ([`packages/conformance`](../packages/conformance), [`docs/conformance.md`](./conformance.md)) with `C1`–`C7` checks (`SDK_MANIFEST` schema & semantics, `NACK: INVALID_MODE`, `NACK: PHYSICAL_LOCK` + curtailment immunity, `NACK: PREP_REQUIRED`, `FAST_GATE_REFLEX: HOLD_FOR_BUDGET`, `BUDGET_DROP_CURTAILMENT`, and packet envelope validity), CLI (`atrium-conformance`), async black-box `ConformanceNodeAdapter`, and vendor-neutral sample manifest ([`examples/conformance/sample-countertop-oven.manifest.json`](../examples/conformance/sample-countertop-oven.manifest.json)).
+  - Reproducible multi-provider orchestration benchmark suite ([`packages/benchmark`](../packages/benchmark), [`docs/benchmarks.md`](./benchmarks.md)) covering scenarios `B1`–`B6` across all 3 regional profiles with deterministic CI gates (0 breaker exceedances, recovery rate, Silent Butler compliance) separated from informational latency and optional live LLM runs.
+  - Zero-dependency standard MCP stdio server ([`packages/mcp-server`](../packages/mcp-server), [`docs/mcp-server.md`](./mcp-server.md)) exposing the single-gate M2M Bus via 8 tools, 3 static resources, `atrium://appliances/{applianceId}/manifest` resource template, and `silent_butler_system_prompt`.
+  - Lightweight zero-`malloc` ISO C11 System 1 SDK reference port ([`ports/embedded-c`](../ports/embedded-c)) with truncation-safe JSON serialization, footprint measurements (`sizeof(atrium_node_t) = 32 B`), native C11 unit tests, and cross-language `C1`–`C7` conformance validation (`npm run test:embedded`).
 - **Exit Criteria**
-  - Third parties can automatically validate custom virtual appliance nodes using the Conformance Test Suite.
-  - Reproducible benchmark metrics are published in the repository documentation.
+  - Third parties can automatically validate custom virtual appliance nodes using the Conformance Test Suite *(verified across all 11 built-in appliances × 3 profiles, sample third-party manifest, and the embedded C11 cross-language bridge)*.
+  - Reproducible benchmark metrics are published in the repository documentation *(verified and published in [`docs/benchmarks.md`](./benchmarks.md) and [`docs/benchmarks.ja.md`](./benchmarks.ja.md))*.
 
 ---
 

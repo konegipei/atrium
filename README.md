@@ -196,15 +196,31 @@ Regional electrical constraints, currencies, and default power budgets are decou
 
 ---
 
+## Ecosystem Tooling (v0.3 — Conformance, Benchmarks, MCP Server & Embedded C11)
+
+Atrium v0.3 adds four zero-bloat ecosystem tools for validating, benchmarking, integrating, and embedding System 1 and System 2 implementations:
+
+- **Conformance Test Suite** ([`packages/conformance`](./packages/conformance) / [Guide](./docs/conformance.md)): Automated `C1`–`C7` verification for third-party `SDK_MANIFEST` files and async custom adapters (`npm run conformance`). Includes a vendor-neutral sample at [`examples/conformance/sample-countertop-oven.manifest.json`](./examples/conformance/sample-countertop-oven.manifest.json).
+- **Multi-Provider Orchestration Benchmarks** ([`packages/benchmark`](./packages/benchmark) / [Report & Guide](./docs/benchmarks.md)): Headless, DOM-free evaluation across scenarios `B1`–`B6` and all 3 regional profiles (`npm run benchmark`), separating deterministic CI baselines (`local`, `mock-llm`) from optional live LLM runs.
+- **Standard MCP Server** ([`packages/mcp-server`](./packages/mcp-server) / [Guide](./docs/mcp-server.md)): Zero-external-dependency JSON-RPC 2.0 over stdio server exposing the single-gate M2M Bus (8 tools, 3 static resources, `atrium://appliances/{applianceId}/manifest` resource template, and `silent_butler_system_prompt`).
+- **Lightweight Embedded C11 Port** ([`ports/embedded-c`](./ports/embedded-c)): Zero-`malloc`, strict ISO C11 System 1 reference implementation (`sizeof(atrium_node_t) = 32 B`, `sizeof(atrium_bus_t) = 144 B`) with truncation-safe JSON serialization and cross-language `C1`–`C7` conformance verification (`npm run test:embedded`).
+
+---
+
 ## Repository Map
 
 - [`spec/v0.1/protocol.md`](./spec/v0.1/protocol.md) — v0.1 protocol specification
 - [`spec/v0.1/manifest.schema.json`](./spec/v0.1/manifest.schema.json), [`packet.schema.json`](./spec/v0.1/packet.schema.json), [`profile.schema.json`](./spec/v0.1/profile.schema.json) — JSON Schemas (Draft 2020-12)
 - [`packages/protocol/`](./packages/protocol) — Zero-dependency wire types, validators, and synced JSON Schemas
 - [`packages/appliance-sdk/`](./packages/appliance-sdk) — UI-free System 1 `ApplianceNode`, `M2MBus`, and profile-aware manifests
+- [`packages/conformance/`](./packages/conformance) — Automated `C1`–`C7` conformance test suite library and CLI (`atrium-conformance`)
+- [`packages/benchmark/`](./packages/benchmark) — Reproducible multi-provider System 2 orchestration benchmark suite (`atrium-benchmark`)
+- [`packages/mcp-server/`](./packages/mcp-server) — Zero-dependency standard MCP stdio server (`atrium-mcp-server`)
+- [`ports/embedded-c/`](./ports/embedded-c) — Zero-`malloc` ISO C11 System 1 SDK reference port and cross-language conformance bridge
+- [`examples/conformance/`](./examples/conformance) — Vendor-neutral third-party `SDK_MANIFEST` sample
 - [`profiles/`](./profiles) — Canonical regional reference profiles (`jp-100v-30a`, `eu-230v-16a`, `us-120v-dr`)
 - [`simulator/`](./simulator) — Atrium Living Studio Web reference simulator & multi-provider Host AI adapters
-- [`docs/roadmap.md`](./docs/roadmap.md) — Phase 1–4 roadmap and exit criteria
+- [`docs/`](./docs/roadmap.md) — Roadmap, [Conformance Guide](./docs/conformance.md), [Benchmark Report](./docs/benchmarks.md), and [MCP Server Guide](./docs/mcp-server.md)
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md) & [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) — Contribution guidelines and community standards
 
 ---
@@ -213,7 +229,7 @@ Regional electrical constraints, currencies, and default power budgets are decou
 
 - **Phase 1 (v0.1 — Complete)**: Protocol spec, manifest JSON Schema, `jp-100v-30a` profile, CI, and **Atrium Living Studio** reference simulator.
 - **Phase 2 (v0.2 — Implemented in Workspace, Prepared for npm Publish)**: Standalone `packages/protocol` and `packages/appliance-sdk`, EU/US reference profiles, multi-provider Host AI adapters, packet/profile JSON Schemas, and repository governance.
-- **Phase 3 (v0.3 — Planned)**: Conformance test suite, multi-provider benchmarks, standard MCP server, and embedded SDK ports.
+- **Phase 3 (v0.3 — Implemented & Verified in Workspace)**: Automated conformance suite (`@atrium-protocol/conformance`), reproducible multi-provider benchmarks (`@atrium-protocol/benchmark`), standard MCP stdio server (`@atrium-protocol/mcp-server`), and zero-`malloc` ISO C11 embedded reference port (`ports/embedded-c/`) verified cross-language.
 - **Phase 4 (v1.0 — Planned)**: Matter Compatibility Proxy, native SDK hardware prototypes, and physical robot safety-interlock validation.
 
 See [`docs/roadmap.md`](./docs/roadmap.md) for exit criteria.

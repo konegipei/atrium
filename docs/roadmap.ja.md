@@ -52,14 +52,16 @@
 
 **目標**: サードパーティの家電・ロボット・ゲートウェイ開発者が Atrium 実装を客観的に検証・ベンチマークできるようにする。
 
+**ステータス**: ワークスペース実装・CI 統合・自動検証まで完了（公開対象パッケージの npm レジストリ実公開はスコープ最終確認後に実施）。
+
 - **スコープ**
-  - サードパーティ製家電ノード向けの自動適合性テストスイート（`SDK_MANIFEST` の妥当性、`NACK: PHYSICAL_LOCK` の強制、`FAST_GATE_REFLEX` による起動制限の安全性）。
-  - 再現可能なマルチプロバイダ・オーケストレーションのベンチマーク（ブレーカー超過防止、拒否後の回復率、協調レイテンシ）。
-  - Atrium M2M Bus を外部エージェントエコシステムへ公開する標準 MCP サーバー。
-  - 組み込み環境をターゲットとした軽量 System 1 SDK リファレンス移植版。
+  - サードパーティ製家電ノード向けの自動適合性テストスイート（[`packages/conformance`](../packages/conformance)・[`docs/conformance.ja.md`](./conformance.ja.md)）。`C1`〜`C7` 検証（`SDK_MANIFEST` 構造・意味検証、`NACK: INVALID_MODE`、`NACK: PHYSICAL_LOCK` と抑制保護、`NACK: PREP_REQUIRED`、`FAST_GATE_REFLEX: HOLD_FOR_BUDGET`、`BUDGET_DROP_CURTAILMENT`、全パケット検証）、CLI（`atrium-conformance`）、非同期 `ConformanceNodeAdapter`、およびサンプルマニフェスト（[`examples/conformance/sample-countertop-oven.manifest.json`](../examples/conformance/sample-countertop-oven.manifest.json)）を提供。
+  - 再現可能なマルチプロバイダ・オーケストレーション・ベンチマーク（[`packages/benchmark`](../packages/benchmark)・[`docs/benchmarks.ja.md`](./benchmarks.ja.md)）。全 6 シナリオ（`B1`〜`B6`）× 3 地域プロファイルを計測し、決定論的 CI ゲート（ブレーカー超過 0 件・回復率・Silent Butler 遵守率）と参考レイテンシ・任意の実 LLM 計測を明確に分離。
+  - Atrium M2M Bus を外部エージェントエコシステムへ公開する外部依存ゼロの標準 MCP stdio サーバー（[`packages/mcp-server`](../packages/mcp-server)・[`docs/mcp-server.ja.md`](./mcp-server.ja.md)）。8 ツール・3 静的リソース・リソーステンプレート（`atrium://appliances/{applianceId}/manifest`）・プロンプトを提供。
+  - 組み込み環境向けの軽量 ISO C11 System 1 SDK リファレンス移植版（[`ports/embedded-c`](../ports/embedded-c)）。`malloc` ゼロ（`sizeof(atrium_node_t) = 32 B`）、切り詰め検知付き JSON シリアライザ、C11 単体テスト、および `@atrium-protocol/conformance` によるクロス言語 `C1`〜`C7` 適合性検証（`npm run test:embedded`）を整備。
 - **完了条件**
-  - サードパーティが適合性テストスイートを用いてカスタム仮想家電ノードを自動検証できる。
-  - 再現可能なベンチマーク指標がリポジトリドキュメントに公開されている。
+  - サードパーティが適合性テストスイートを用いてカスタム仮想家電ノードを自動検証できる（*内蔵 11 家電 × 3 プロファイル、サンプル仮想家電、および組み込み C11 ブリッジで自動検証済み*）。
+  - 再現可能なベンチマーク指標がリポジトリドキュメントに公開されている（*[`docs/benchmarks.md`](./benchmarks.md) / [`docs/benchmarks.ja.md`](./benchmarks.ja.md) に公開済み*）。
 
 ---
 

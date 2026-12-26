@@ -229,6 +229,7 @@ int main(void) {
       unsigned int bg_w = 0U;
       unsigned int sim_sec = 0U;
       if (sscanf(line, "%31s %u %u %u %u", cmd, &hard_w, &avail_w, &bg_w, &sim_sec) == 5) {
+        (void)sim_sec;
         (void)atrium_bus_init(&g_bus, hard_w, avail_w, ATRIUM_BUDGET_STATIC_CONTRACT);
         (void)atrium_node_init(&g_oven, &OVEN_MANIFEST);
         (void)atrium_bus_register_node(&g_bus, &g_oven);

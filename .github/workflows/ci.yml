@@ -31,3 +31,12 @@ jobs:
 
       - name: Run all unit tests
         run: npm test
+
+      - name: Run conformance suite (built-in appliances x all profiles)
+        run: npm run conformance
+
+      - name: Run deterministic orchestration benchmarks
+        run: npm run benchmark
+
+      - name: Build and test embedded C11 SDK and cross-language conformance
+        run: npm run test:embedded
