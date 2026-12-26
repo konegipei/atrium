@@ -1,0 +1,23 @@
+{
+  "name": "@atrium-protocol/benchmark",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Reproducible multi-provider System 2 orchestration benchmark suite for Atrium.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "main": "./dist/index.js",
+  "bin": {
+    "atrium-benchmark": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && esbuild src/cli.ts src/index.ts --outdir=dist --bundle --platform=node --format=esm --packages=external",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@atrium-protocol/appliance-sdk": "0.2.0",
+    "@atrium-protocol/protocol": "0.2.0"
+  }
+}

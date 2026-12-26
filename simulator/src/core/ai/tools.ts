@@ -92,6 +92,10 @@ export const ATRIUM_TOOLS: readonly AtriumToolDefinition[] = [
           description:
             'Optional appliance ID when preparing, post-processing, or charging at dock.',
         },
+        target_obstacle_id: {
+          type: 'string',
+          description: 'Optional obstacle ID when type is clear_obstacle.',
+        },
         duration_min: {
           type: 'number',
           description: 'Task manipulation duration in simulation minutes.',
@@ -348,6 +352,8 @@ export function executeAtriumTool(
         targetRoom: room,
         targetPos: targetApp ? getStandPosForAppliance(targetApp) : undefined,
         targetApplianceId: targetApp,
+        targetObstacleId:
+          typeof args.target_obstacle_id === 'string' ? args.target_obstacle_id : undefined,
         durationMin: typeof args.duration_min === 'number' ? args.duration_min : 1.5,
         priority: args.priority === 'high' ? 'high' : 'normal',
         description: typeof args.description === 'string' ? args.description : 'Robot task',
