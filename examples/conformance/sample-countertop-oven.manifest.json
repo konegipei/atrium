@@ -1,0 +1,121 @@
+{
+  "protocol": "atrium/v0.1",
+  "packet_type": "SDK_MANIFEST",
+  "sdk_version": "0.3.0-sample",
+  "device_uri": "sdk://appliance/sample-countertop-oven-01",
+  "implementation_mode": "native_sdk",
+  "identity": {
+    "category": "steam_convection_microwave_oven",
+    "reference_class": "compact_countertop_oven",
+    "reference_model": "Generic Sample Countertop Convection Oven",
+    "tier": 1,
+    "location": "kitchen",
+    "rated_voltage_v": 100,
+    "rated_frequency_hz": "50/60",
+    "max_rated_power_w": 1300,
+    "standby_power_w": 1,
+    "edge_reflex_latency_ms": 6
+  },
+  "physical_io_requirements": {
+    "requires_human_or_robot_prep": true,
+    "prep_duration_min": 1.0,
+    "prep_actions": [
+      "Place baking tray inside chamber",
+      "Close oven door latch"
+    ],
+    "post_completion_actions": [
+      "Remove cooked tray using insulated gripper"
+    ],
+    "notes": "Requires physical loading before heating modes start. Rejects start with NACK: PREP_REQUIRED when unloaded."
+  },
+  "operating_modes": [
+    {
+      "mode_id": "idle",
+      "label": "Idle",
+      "total_duration_min": 0,
+      "peak_power_w": 0,
+      "acoustic_db": 0
+    },
+    {
+      "mode_id": "reheat_eco",
+      "label": "Eco Reheat",
+      "total_duration_min": 5,
+      "peak_power_w": 600,
+      "avg_power_w": 550,
+      "acoustic_db": 42,
+      "post_transition_mode": "idle",
+      "phases": [
+        {
+          "phase": "warming",
+          "duration_min": 5,
+          "power_w": 600,
+          "modifiable": true,
+          "cancellable": true
+        }
+      ]
+    },
+    {
+      "mode_id": "roast_pro",
+      "label": "Convection Roast",
+      "total_duration_min": 18,
+      "peak_power_w": 1300,
+      "avg_power_w": 1180,
+      "acoustic_db": 49,
+      "post_transition_mode": "idle",
+      "phases": [
+        {
+          "phase": "preheating",
+          "duration_min": 4,
+          "power_w": 1300,
+          "modifiable": true,
+          "cancellable": true
+        },
+        {
+          "phase": "roasting",
+          "duration_min": 14,
+          "power_w": 1150,
+          "modifiable": false,
+          "cancellable": false,
+          "lock_code": "THERMAL_CHAMBER_LOCK"
+        }
+      ]
+    }
+  ],
+  "deterministic_guards": {
+    "fast_gate_enabled": true,
+    "breaker_hard_limit_w": 3000,
+    "curtailment_priority": 35,
+    "curtailment_fallback_mode": "idle",
+    "physical_locks": [
+      {
+        "when_phase_in": [
+          "roasting"
+        ],
+        "when_mode_is": "roast_pro",
+        "reject_commands": [
+          "mode_change",
+          "cancel",
+          "curtail"
+        ],
+        "response_status": "NACK",
+        "error_code": "PHYSICAL_LOCK",
+        "reason": "High-temperature roasting phase locked to prevent burn hazard and thermal quality loss."
+      }
+    ]
+  },
+  "telemetry_schema": {
+    "phase": [
+      "idle",
+      "warming",
+      "preheating",
+      "roasting"
+    ],
+    "chamber_temp_c": {
+      "unit": "C",
+      "range": [
+        20,
+        250
+      ]
+    }
+  }
+}

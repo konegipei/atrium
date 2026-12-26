@@ -120,8 +120,8 @@ function cleanPackLegalFiles(pkgName) {
 
 function main() {
   const [pkgName, mode] = process.argv.slice(2);
-  if (pkgName !== 'protocol' && pkgName !== 'appliance-sdk') {
-    console.error('Usage: node scripts/sync-package-assets.mjs <protocol|appliance-sdk> [--pack|--clean-pack]');
+  if (pkgName !== 'protocol' && pkgName !== 'appliance-sdk' && pkgName !== 'conformance') {
+    console.error('Usage: node scripts/sync-package-assets.mjs <protocol|appliance-sdk|conformance> [--pack|--clean-pack]');
     process.exit(1);
   }
 
@@ -136,7 +136,7 @@ function main() {
 
   if (pkgName === 'protocol') {
     syncProtocolBuildAssets();
-  } else {
+  } else if (pkgName === 'appliance-sdk') {
     syncApplianceSdkBuildAssets();
   }
 }
