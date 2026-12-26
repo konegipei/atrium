@@ -120,8 +120,15 @@ function cleanPackLegalFiles(pkgName) {
 
 function main() {
   const [pkgName, mode] = process.argv.slice(2);
-  if (pkgName !== 'protocol' && pkgName !== 'appliance-sdk' && pkgName !== 'conformance') {
-    console.error('Usage: node scripts/sync-package-assets.mjs <protocol|appliance-sdk|conformance> [--pack|--clean-pack]');
+  if (
+    pkgName !== 'protocol' &&
+    pkgName !== 'appliance-sdk' &&
+    pkgName !== 'conformance' &&
+    pkgName !== 'mcp-server'
+  ) {
+    console.error(
+      'Usage: node scripts/sync-package-assets.mjs <protocol|appliance-sdk|conformance|mcp-server> [--pack|--clean-pack]'
+    );
     process.exit(1);
   }
 

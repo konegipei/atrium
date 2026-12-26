@@ -1,0 +1,46 @@
+{
+  "name": "@atrium-protocol/mcp-server",
+  "version": "0.2.0",
+  "description": "Zero-dependency standard Model Context Protocol (MCP) stdio server exposing the Atrium System 1 M2M Bus.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/konegipei/atrium.git",
+    "directory": "packages/mcp-server"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "atrium-mcp-server": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "prepack": "npm run build && node ../../scripts/sync-package-assets.mjs mcp-server --pack",
+    "postpack": "node ../../scripts/sync-package-assets.mjs mcp-server --clean-pack"
+  },
+  "dependencies": {
+    "@atrium-protocol/appliance-sdk": "0.2.0",
+    "@atrium-protocol/protocol": "0.2.0"
+  }
+}

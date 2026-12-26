@@ -9,8 +9,8 @@
   ],
   "scripts": {
     "dev": "npm run build -w packages/protocol && npm run build -w packages/appliance-sdk && npm run dev --workspace=simulator",
-    "build": "npm run build -w packages/protocol && npm run build -w packages/appliance-sdk && npm run build -w packages/conformance && npm run build -w packages/benchmark && npm run build -w simulator",
-    "test": "npm run build -w packages/protocol && npm run test -w packages/protocol && npm run build -w packages/appliance-sdk && npm run test -w packages/appliance-sdk && npm run build -w packages/conformance && npm run test -w packages/conformance && npm run build -w packages/benchmark && npm run test -w packages/benchmark && npm run test -w simulator",
+    "build": "npm run build -w packages/protocol && npm run build -w packages/appliance-sdk && npm run build -w packages/conformance && npm run build -w packages/benchmark && npm run build -w packages/mcp-server && npm run build -w simulator",
+    "test": "npm run build -w packages/protocol && npm run test -w packages/protocol && npm run build -w packages/appliance-sdk && npm run test -w packages/appliance-sdk && npm run build -w packages/conformance && npm run test -w packages/conformance && npm run build -w packages/benchmark && npm run test -w packages/benchmark && npm run build -w packages/mcp-server && npm run test -w packages/mcp-server && npm run test -w simulator",
     "conformance": "npm run build -w packages/protocol && npm run build -w packages/appliance-sdk && npm run build -w packages/conformance && node packages/conformance/dist/cli.js --builtin --all-profiles",
     "benchmark": "npm run build -w packages/protocol && npm run build -w packages/appliance-sdk && npm run build -w packages/benchmark && node packages/benchmark/dist/cli.js --provider local --provider mock-llm --all-profiles --format md",
     "check:licenses": "node scripts/check-licenses.mjs"
